@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Sparkles } from 'lucide-react';
-import { aiStatus, askAi } from '../../api';
+import { aiStatus, askAi, syntheticAiSmoke } from '../../api';
 import type { AIStatus } from '../../api/types';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
@@ -15,6 +15,8 @@ export function AiPage() {
   const [consent, setConsent] = useState(false);
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState('');
 
   useEffect(() => {
     aiStatus()
@@ -36,6 +38,19 @@ export function AiPage() {
       setError(err instanceof Error ? err.message : 'The assistant could not answer your question.');
     } finally {
       setSending(false);
+    }
+  }
+
+  async function testConnection() {
+    setTesting(true);
+    setTestResult('');
+    try {
+      const result = await syntheticAiSmoke();
+      setTestResult(`Connection ${result.status}: ${result.provider}, ${result.latency_ms} ms.`);
+    } catch (err) {
+      setTestResult(err instanceof Error ? err.message : 'The connection test failed.');
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -83,6 +98,12 @@ export function AiPage() {
           {answer && <div className="mt-5 whitespace-pre-wrap text-sm text-slate-200" aria-live="polite">{answer}</div>}
         </Card>
       )}
+      <Card variant="glass" className="mt-4 space-y-3">
+        <h2 className="text-lg font-semibold">Synthetic connection test</h2>
+        <p className="text-sm text-slate-400">Tests Kilo and Baidu using only the fixed question “What is 2 plus 2?” No account details, questions, or saved analyses are sent. This does not activate or validate the Genopedia model. Kilo and its provider may retain the test request.</p>
+        <Button type="button" onClick={testConnection} loading={testing}>Run connection test</Button>
+        {testResult && <p className="text-sm text-slate-300" aria-live="polite">{testResult}</p>}
+      </Card>
     </div>
   );
 }

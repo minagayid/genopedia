@@ -56,7 +56,7 @@ Production configuration: set `VITE_API_BASE_URL` at build time when the API liv
 
 ## Optional FreeLLMAPI connection
 
-FreeLLMAPI is a self-hosted router, not an API key or a hosted inference service. It needs its own running server, a unified router credential, and at least one separately obtained provider key. Its maintainers describe it as single-user experimental software, not a production inference service. Its provider fallback can change where a question is sent and which model answers it. Review each provider's data terms and model behavior; do not send identifiable genomic, health, or other sensitive information without authorization and suitable protections.
+FreeLLMAPI is a self-hosted router, not an API key or a hosted inference service. It needs its own running server and a unified router credential. Most upstream providers need separately obtained keys; some providers offer keyless access. Its maintainers describe it as single-user experimental software, not a production inference service. Its provider fallback can change where a question is sent and which model answers it. Review each provider's data terms and model behavior; do not send identifiable genomic, health, or other sensitive information without authorization and suitable protections.
 
 The existing OpenAI-compatible adapter can talk to a reachable FreeLLMAPI router without changing application code. Only after securing the router, checking provider terms, and evaluating the exact model and any fallback chain for this research use, configure the **server runtime**, never the frontend or a Git repository:
 
@@ -70,6 +70,12 @@ AI_MODEL_STATE=available
 The URL above is a placeholder. `localhost` on Vercel refers to the serverless runtime, not a router running on your own computer. Use authenticated TLS, secure router administration and encrypted persistent storage, restrict network access, set quotas, and keep provider credentials in the router. The `available` state is an operator-controlled promotion gate, not an automated validation or a connectivity check. Leave it as `training` until the actual model and all permitted failovers have passed evaluation; never present a general-purpose provider model as the trained Genopedia model. Free-tier quotas and billing terms depend on each provider and may change; a router does not guarantee zero cost. Public multi-user operation also needs shared rate limits and a provider/service architecture appropriate for that use.
 
 The assistant requires affirmative consent for model processing on every request. A request with `analysis_id` sends the saved analysis summary and name to the configured endpoint, potentially onward to upstream providers; the web form currently sends only the entered question. Avoid entering sensitive sequences into the question. The status endpoint shows configuration state only; test a harmless prompt separately to verify actual inference.
+
+### Synthetic connection test
+
+The authenticated `/ai/synthetic-smoke` endpoint independently checks a fixed free model through Kilo's public gateway with the fixed prompt "What is 2 plus 2?" It does not read or forward analyses, user questions, or account information. It returns only status, provider, and elapsed time; it does not enable or validate the Genopedia model. The test does not require a FreeLLMAPI installation or provider key. Providers may retain the synthetic request. Availability and free-tier rules can change.
+
+The test reserves one attempt in the existing audit table before making an external request. PostgreSQL transaction locks enforce at most three attempts per user per hour and 100 globally per hour across workers; failed requests also count. SQLite and missing/unavailable database infrastructure fail closed. The separate global provider quota can still be exhausted, and this diagnostic is not an abuse-proof public service.
 
 ## Vercel deployment
 

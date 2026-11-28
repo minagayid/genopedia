@@ -89,3 +89,7 @@ export async function aiStatus(): Promise<AIStatus> {
 export async function askAi(question: string): Promise<{ answer: string; model: string }> {
   return api('/ai/query', jsonBody({ question, consent_to_model_processing: true }));
 }
+
+export async function syntheticAiSmoke(): Promise<{ status: string; provider: string; latency_ms: number }> {
+  return api('/ai/synthetic-smoke', { method: 'POST' });
+}

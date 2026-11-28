@@ -10,16 +10,19 @@ vLLM/Ollama or a hosted endpoint) and set AI_MODEL_STATE=available.
 from __future__ import annotations
 
 import json
+import time
+from datetime import timedelta
 
 import httpx
 from fastapi import APIRouter,Depends,HTTPException
 from pydantic import BaseModel,Field
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .config import AI_MODEL_API_KEY,AI_MODEL_BASE_URL,AI_MODEL_NAME,AI_MODEL_STATE,AI_MODEL_TIMEOUT
 from .database import get_db
 from .deps import get_current_user
-from .models import Analysis,User
+from .models import Analysis,AuditEvent,User,utcnow
 
 router=APIRouter(prefix="/ai",tags=["ai"])
 
@@ -30,6 +33,9 @@ SYSTEM_PROMPT=(
  "insufficient. Keep answers concise and cite the numbers from the provided analysis."
 )
 _UNAVAILABLE_DETAIL="The Genopedia model is still in training and evaluation. This assistant activates automatically once a validated model endpoint is configured."
+_SMOKE_EVENT="ai.synthetic_smoke"
+_SMOKE_MODEL="baidu/ernie-5.5-flash-preview:free"
+_SMOKE_URL="https://ai-gateway.kilo.ai/api/v1/chat/completions"
 
 class AIQuery(BaseModel):
     question:str=Field(min_length=1,max_length=4000)
@@ -51,6 +57,34 @@ def _status()->dict:
 @router.get("/status")
 def ai_status():
     return _status()
+
+@router.post("/synthetic-smoke")
+def synthetic_smoke(db:Session=Depends(get_db),user:User=Depends(get_current_user)):
+    """Fixed public-data connectivity check; does not inspect user or analysis data."""
+    if db.get_bind().dialect.name != "postgresql":
+        raise HTTPException(503,"This check requires shared rate limiting on PostgreSQL.")
+    # A global transaction lock serializes the quota check across all workers.
+    # A reservation is committed before calling the provider, including on failures.
+    db.execute(text("SELECT pg_advisory_xact_lock(1196314447)"))
+    since=utcnow()-timedelta(hours=1)
+    base=select(func.count()).select_from(AuditEvent).where(AuditEvent.event_type==_SMOKE_EVENT,AuditEvent.created_at>=since)
+    if db.scalar(base.where(AuditEvent.user_id==user.id))>=3 or db.scalar(base)>=100:
+        db.rollback()
+        raise HTTPException(429,"Synthetic test limit reached; try again later.")
+    db.add(AuditEvent(user_id=user.id,event_type=_SMOKE_EVENT))
+    db.commit()
+    started=time.monotonic()
+    try:
+        response=httpx.post(_SMOKE_URL,headers={"Content-Type":"application/json"},json={
+            "model":_SMOKE_MODEL,"messages":[{"role":"user","content":"What is 2 plus 2? Answer with one number."}],"max_tokens":128,
+        },timeout=30)
+        response.raise_for_status()
+        data=response.json()
+        if data.get("model")!=_SMOKE_MODEL or str(data.get("provider","")).lower()!="baidu" or data["choices"][0]["message"]["content"].strip()!="4":
+            raise ValueError("Unexpected response")
+    except (httpx.HTTPError,KeyError,IndexError,ValueError,TypeError,AttributeError) as exc:
+        raise HTTPException(502,"Synthetic provider test failed.") from exc
+    return {"status":"ok","provider":"Kilo / Baidu","latency_ms":round((time.monotonic()-started)*1000)}
 
 @router.post("/query")
 def ai_query(payload:AIQuery,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
