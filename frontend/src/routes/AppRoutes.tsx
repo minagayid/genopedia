@@ -10,12 +10,14 @@ import { AnalysisDetailPage } from '../pages/analyze/AnalysisDetailPage';
 import { ComparePage } from '../pages/compare/ComparePage';
 import { AiPage } from '../pages/ai/AiPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
+import { QuickAnalysisPage } from '../pages/quick/QuickAnalysisPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/quick" element={<QuickAnalysisPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route

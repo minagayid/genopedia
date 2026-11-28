@@ -73,8 +73,8 @@ export function LandingPage() {
           validated.
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
-          <Link to={user ? paths.dashboard : paths.register}>
-            <Button size="lg">Start analyzing</Button>
+          <Link to="/quick">
+            <Button size="lg">Try a sequence</Button>
           </Link>
           <Link to={paths.login}>
             <Button size="lg" variant="outline">

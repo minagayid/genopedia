@@ -100,6 +100,8 @@ python run_genopedia.py demo
 
 A Vite + React web workspace lives in `frontend/` (accounts, analyses, comparison, AI-assistant boundary). See [API deployment](docs/api-deployment.md#web-workspace-frontend).
 
+The public `/quick` page runs a browser-local sequence quality check for raw DNA/RNA or FASTA, without an account or network submission. It shows per-record length, GC fraction, ambiguity, invalid symbols, and warnings. Its JavaScript implementation follows the Python core's quality-control rules and is checked against that core in `tests/test_browser_sequence.py`. Results are research-only and remain in the page's memory.
+
 ## Development
 
 Run the full built-in test suite, including the optional API tests (pytest is not required):
