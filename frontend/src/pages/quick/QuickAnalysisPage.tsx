@@ -13,12 +13,19 @@ export function QuickAnalysisPage() {
   const [molecule, setMolecule] = useState<'DNA' | 'RNA'>('DNA');
   const [results, setResults] = useState<SequenceInspection[]>([]);
   const [error, setError] = useState('');
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiExplanation, setAiExplanation] = useState('');
+  const [aiError, setAiError] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
 
   function analyze(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
       setResults(inspectSequences(input, molecule));
       setError('');
+      setAiExplanation('');
+      setAiError('');
+      setAiConsent(false);
     } catch (err) {
       setResults([]);
       setError(err instanceof Error ? err.message : 'Could not analyze this input.');
@@ -29,6 +36,40 @@ export function QuickAnalysisPage() {
     setInput(value);
     setResults([]);
     setError('');
+    setAiExplanation('');
+    setAiError('');
+    setAiConsent(false);
+  }
+
+  async function explainMetrics() {
+    setAiError('');
+    setAiExplanation('');
+    if (!aiConsent) { setAiError('Choose the consent box before sending derived metrics.'); return; }
+    const records = results.slice(0, 5).map((result, index) => ({
+      record_index: index + 1,
+      length: result.length,
+      gc_percent: Number((result.gc_fraction * 100).toFixed(2)),
+      ambiguous_count: result.ambiguous_count,
+      invalid_symbol_count: result.invalid_symbols.length,
+      quality_status: result.status,
+    }));
+    const input = 'Explain these derived synthetic-sequence quality metrics in plain language for research and education. Do not infer clinical meaning, disease risk, or treatment. State limitations. Metrics only; no raw sequence or record identifiers were sent. ' + JSON.stringify({ molecule, total_records: results.length, included_records: records });
+    if (input.length > 1200) { setAiError('The derived metrics exceed this demo limit; analyze five or fewer records at a time.'); return; }
+    setAiLoading(true);
+    try {
+      const response = await fetch('https://project-ai-gateway.minagayid.workers.dev/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project: 'genopedia', consent: true, input }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || payload.error || 'The AI request failed.');
+      const text = payload.choices?.[0]?.message?.content;
+      if (typeof text !== 'string' || !text.trim()) throw new Error('The model returned an empty response.');
+      setAiExplanation(text);
+    } catch (cause) {
+      setAiError(cause instanceof Error ? cause.message : 'Could not reach the AI gateway.');
+    } finally { setAiLoading(false); }
   }
 
   return (
@@ -37,7 +78,7 @@ export function QuickAnalysisPage() {
         <Link to="/" className="text-sm text-brand-300 hover:text-brand-200">← Back to Genopedia</Link>
         <div>
           <h1 className="text-3xl font-bold">Quick sequence analysis</h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">Inspect raw DNA or RNA and FASTA records in your browser. Your input stays on this device and is not saved or sent to a server.</p>
+          <p className="mt-2 text-sm leading-relaxed text-slate-400">Inspect raw DNA or RNA and FASTA records in your browser. Raw sequence text and FASTA headers stay on this device; an optional explanation sends only derived metrics after you opt in.</p>
           <p className="mt-2 text-xs text-slate-500">Research and education only; not for diagnosis or treatment.</p>
         </div>
         <Card variant="glass">
@@ -70,6 +111,17 @@ export function QuickAnalysisPage() {
             {result.invalid_symbols.length > 0 && <p className="mt-3 text-sm text-amber-300">Invalid symbols: {result.invalid_symbols.join(', ')}</p>}
             {result.warnings.length > 0 && <p className="mt-3 text-sm text-amber-300">{result.warnings.join('; ')}</p>}
           </Card>)}
+        </section>}
+        {results.length > 0 && <section className="space-y-3" aria-labelledby="ai-metrics-heading">
+          <h2 id="ai-metrics-heading" className="sr-only">Optional AI metrics explanation</h2>
+          <Card variant="glass">
+            <h2 className="text-xl font-semibold">Optional AI explanation of metrics</h2>
+            <p className="mt-2 text-sm text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature.</p>
+            <label className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" checked={aiConsent} onChange={event => setAiConsent(event.target.checked)} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
+            <Button type="button" onClick={explainMetrics} disabled={!aiConsent || aiLoading}>{aiLoading ? 'Generating…' : 'Explain derived metrics'}</Button>
+            {aiError && <p className="mt-3 text-sm text-red-400" role="alert">{aiError}</p>}
+            {aiExplanation && <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-200" aria-live="polite"><strong>Model explanation · research/education only</strong>{'\n'}{aiExplanation}</div>}
+          </Card>
         </section>}
       </div>
     </main>
