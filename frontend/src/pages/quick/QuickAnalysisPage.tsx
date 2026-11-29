@@ -116,7 +116,7 @@ export function QuickAnalysisPage() {
           <h2 id="ai-metrics-heading" className="sr-only">Optional AI metrics explanation</h2>
           <Card variant="glass">
             <h2 className="text-xl font-semibold">Optional AI explanation of metrics</h2>
-            <p className="mt-2 text-sm text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature.</p>
+            <p className="mt-2 text-sm text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature. Input limit: 1,200 characters. Free demo limit: 8 per app per UTC day, 12 across the three apps, and 3 per IP per minute.</p>
             <label className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" checked={aiConsent} onChange={event => setAiConsent(event.target.checked)} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
             <Button type="button" onClick={explainMetrics} disabled={!aiConsent || aiLoading}>{aiLoading ? 'Generating…' : 'Explain derived metrics'}</Button>
             {aiError && <p className="mt-3 text-sm text-red-400" role="alert">{aiError}</p>}
