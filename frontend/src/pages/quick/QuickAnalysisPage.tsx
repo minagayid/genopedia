@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Dna } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { inspectSequences } from '../../lib/sequence.mjs';
@@ -74,22 +73,14 @@ export function QuickAnalysisPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 bg-mesh-dark text-slate-100">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link to="/" className="flex items-center gap-2">
-          <Dna className="h-7 w-7 text-brand-400" />
-          <span className="text-xl font-bold text-gradient">Genopedia</span>
-        </Link>
-        <Link to="/" className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-500 hover:text-white">Back to workspace</Link>
-      </header>
-      <main className="mx-auto max-w-6xl px-6 pb-16">
-        <div className="mx-auto max-w-4xl space-y-6">
-          <div className="text-center">
-            <p className="mx-auto mb-4 inline-block rounded-full border border-brand-500/30 bg-brand-500/10 px-4 py-1 text-xs font-medium text-brand-300">Browser-local analysis · optional AI API</p>
-            <h1 className="mx-auto max-w-3xl text-4xl font-bold leading-tight md:text-5xl">Quick sequence analysis</h1>
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-400">Inspect raw DNA or RNA and FASTA records in your browser. Raw sequence text and FASTA headers stay on this device; an optional explanation sends only derived metrics after you opt in.</p>
-            <p className="mt-2 text-xs text-slate-500">Research and education only; not for diagnosis or treatment.</p>
-          </div>
+    <main className="min-h-screen bg-slate-950 px-6 py-10 text-slate-100">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <Link to="/" className="text-sm text-brand-300 hover:text-brand-200">← Back to Genopedia</Link>
+        <div>
+          <h1 className="text-3xl font-bold">Quick sequence analysis</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-400">Inspect raw DNA or RNA and FASTA records in your browser. Raw sequence text and FASTA headers stay on this device; an optional explanation sends only derived metrics after you opt in.</p>
+          <p className="mt-2 text-xs text-slate-500">Research and education only; not for diagnosis or treatment.</p>
+        </div>
         <Card variant="glass">
           <form onSubmit={analyze} className="space-y-4">
             <label htmlFor="molecule" className="block text-sm font-medium text-slate-300">Molecule</label>
@@ -121,21 +112,18 @@ export function QuickAnalysisPage() {
             {result.warnings.length > 0 && <p className="mt-3 text-sm text-amber-300">{result.warnings.join('; ')}</p>}
           </Card>)}
         </section>}
-        {results.length > 0 && <details className="rounded-2xl border border-brand-500/30 bg-slate-900/70">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5">
-            <span className="font-semibold text-slate-100">Optional AI API explanation</span>
-            <span className="text-xs font-medium text-brand-300">Cloudflare Workers AI</span>
-          </summary>
-          <div className="space-y-3 border-t border-slate-800 px-5 pb-5 pt-4">
-            <p className="text-sm leading-relaxed text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers stay on this device. This is separate from the trained-model feature. Input limit: 1,200 characters.</p>
-            <label className="flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" checked={aiConsent} onChange={event => setAiConsent(event.target.checked)} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
+        {results.length > 0 && <section className="space-y-3" aria-labelledby="ai-metrics-heading">
+          <h2 id="ai-metrics-heading" className="sr-only">Optional AI metrics explanation</h2>
+          <Card variant="glass">
+            <h2 className="text-xl font-semibold">Optional AI explanation of metrics</h2>
+            <p className="mt-2 text-sm text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature. Input limit: 1,200 characters. Free demo limit: 8 per app per UTC day, 12 across the three apps, and 3 per IP per minute.</p>
+            <label className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" checked={aiConsent} onChange={event => setAiConsent(event.target.checked)} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
             <Button type="button" onClick={explainMetrics} disabled={!aiConsent || aiLoading}>{aiLoading ? 'Generating…' : 'Explain derived metrics'}</Button>
-            {aiError && <p className="mt-1 text-sm text-red-400" role="alert">{aiError}</p>}
-            {aiExplanation && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-200" aria-live="polite"><strong>Model explanation · research/education only</strong>{'\n'}{aiExplanation}</div>}
-          </div>
-        </details>}
-        </div>
-      </main>
-    </div>
+            {aiError && <p className="mt-3 text-sm text-red-400" role="alert">{aiError}</p>}
+            {aiExplanation && <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-200" aria-live="polite"><strong>Model explanation · research/education only</strong>{'\n'}{aiExplanation}</div>}
+          </Card>
+        </section>}
+      </div>
+    </main>
   );
 }
