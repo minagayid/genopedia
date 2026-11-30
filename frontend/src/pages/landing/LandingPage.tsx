@@ -73,8 +73,8 @@ export function LandingPage() {
           validated.
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
-          <Link to="/quick">
-            <Button size="lg">Try a sequence</Button>
+          <Link to={user ? paths.dashboard : paths.register}>
+            <Button size="lg">Start analyzing</Button>
           </Link>
           <Link to={paths.login}>
             <Button size="lg" variant="outline">
@@ -82,6 +82,9 @@ export function LandingPage() {
             </Button>
           </Link>
         </div>
+        <p className="mt-4 text-sm text-slate-500">
+          <Link to="/quick" className="font-medium text-brand-300 hover:text-brand-200">Open the optional AI API demo →</Link>
+        </p>
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-20 md:grid-cols-2 lg:grid-cols-3">
