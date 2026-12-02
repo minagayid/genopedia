@@ -28,7 +28,7 @@ MANIFEST
 
 # PyInstaller
 #  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+#  before they are added to the source tree
 *.manifest
 *.spec
 
@@ -114,3 +114,6 @@ data/
 .env.*.local
 !frontend/src/lib/
 !frontend/src/lib/**
+
+# Frontend dependencies are installed from frontend/package-lock.json during deployment.
+frontend/node_modules/
