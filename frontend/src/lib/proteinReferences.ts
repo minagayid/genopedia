@@ -1,64 +1,138 @@
+type RefSeqMapping = {
+  gene: string;
+  protein: string;
+  transcript: string;
+};
+
 export type ProteinReference = {
   name: string;
-  genes: readonly string[];
   accession: string;
-  refseqProtein: string;
-  refseqTranscript: string;
-  pdbEntry: string;
-  chains: string;
+  refseq: readonly RefSeqMapping[];
+  canonicalLength: number;
+  structureEntity: number;
+  chains: readonly string[];
   annotation: string;
-  reviewed: string;
+};
+
+const UNIPROT = { release: '2026_04', entryVersion: 220, sequenceVersion: 2 };
+export const HEMOGLOBIN_STRUCTURE = {
+  id: '4HHB',
+  revision: '4.3',
+  assembly: 1,
+  method: 'X-ray diffraction',
+  resolution: '1.74 Å',
+  publication: 'https://doi.org/10.1016/0022-2836(84)90472-8',
 };
 
 export const PROTEIN_REFERENCES: readonly ProteinReference[] = [
   {
     name: 'Hemoglobin subunit alpha',
-    genes: ['HBA1', 'HBA2'],
     accession: 'P69905',
-    refseqProtein: 'NP_000508.1',
-    refseqTranscript: 'NM_000517.6',
-    pdbEntry: '4HHB',
-    chains: 'A and C',
+    refseq: [
+      { gene: 'HBA1', protein: 'NP_000549.1', transcript: 'NM_000558.5' },
+      { gene: 'HBA2', protein: 'NP_000508.1', transcript: 'NM_000517.6' },
+    ],
+    canonicalLength: 142,
+    structureEntity: 1,
+    chains: ['A', 'C'],
     annotation: 'Alpha chains assemble with beta chains in adult hemoglobin A. UniProt lists additional combinations with other globin subunits.',
-    reviewed: '2026-12-02',
   },
   {
     name: 'Hemoglobin subunit beta',
-    genes: ['HBB'],
     accession: 'P68871',
-    refseqProtein: 'NP_000509.1',
-    refseqTranscript: 'NM_000518.5',
-    pdbEntry: '4HHB',
-    chains: 'B and D',
+    refseq: [{ gene: 'HBB', protein: 'NP_000509.1', transcript: 'NM_000518.5' }],
+    canonicalLength: 147,
+    structureEntity: 2,
+    chains: ['B', 'D'],
     annotation: 'Beta chains pair with alpha chains in adult hemoglobin A. The archived 4HHB experiment includes both subunits.',
-    reviewed: '2026-12-02',
   },
 ];
 
-export function findProteinReferences(input: string): readonly ProteinReference[] {
-  const query = input.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!query) return PROTEIN_REFERENCES;
-  const matches = PROTEIN_REFERENCES.filter((record) =>
-    [record.accession, record.refseqProtein, record.refseqTranscript, ...record.genes]
-      .some((id) => id.toLowerCase() === query),
-  );
-  if (matches.length) return matches;
-  return PROTEIN_REFERENCES.filter((record) => record.name.toLowerCase().includes(query));
-}
+export type ReferenceSource = { source: string; id: string; version: string; url: string };
 
-export function structureViewer(record: ProteinReference, source: 'experimental' | 'predicted'): string {
-  const url = new URL('https://molstar.org/viewer/');
-  if (source === 'experimental') url.searchParams.set('pdb', record.pdbEntry);
-  else url.searchParams.set('afdb', record.accession);
-  return url.href;
-}
-
-export function referenceLinks(record: ProteinReference) {
+export function referenceLinks(record: ProteinReference): ReferenceSource[] {
   return [
-    { source: 'UniProtKB', id: record.accession, url: `https://www.uniprot.org/uniprotkb/${record.accession}/entry` },
-    { source: 'NCBI RefSeq protein', id: record.refseqProtein, url: `https://www.ncbi.nlm.nih.gov/protein/${record.refseqProtein}` },
-    { source: 'NCBI RefSeq transcript', id: record.refseqTranscript, url: `https://www.ncbi.nlm.nih.gov/nuccore/${record.refseqTranscript}` },
-    { source: 'RCSB PDB', id: record.pdbEntry, url: `https://www.rcsb.org/structure/${record.pdbEntry}` },
-    { source: 'AlphaFold DB', id: record.accession, url: `https://alphafold.ebi.ac.uk/entry/${record.accession}` },
+    {
+      source: 'UniProtKB',
+      id: record.accession,
+      version: `release ${UNIPROT.release}, entry v${UNIPROT.entryVersion}, sequence v${UNIPROT.sequenceVersion}`,
+      url: `https://rest.uniprot.org/unisave/${record.accession}?versions=${UNIPROT.entryVersion}`,
+    },
+    ...record.refseq.flatMap(({ gene, protein, transcript }) => [
+      { source: `NCBI RefSeq protein · ${gene}`, id: protein, version: '', url: `https://www.ncbi.nlm.nih.gov/protein/${protein}` },
+      { source: `NCBI RefSeq transcript · ${gene}`, id: transcript, version: '', url: `https://www.ncbi.nlm.nih.gov/nuccore/${transcript}` },
+    ]),
+    {
+      source: 'RCSB PDB',
+      id: HEMOGLOBIN_STRUCTURE.id,
+      version: `revision ${HEMOGLOBIN_STRUCTURE.revision}`,
+      url: `https://www.rcsb.org/structure/${HEMOGLOBIN_STRUCTURE.id}`,
+    },
   ];
+}
+
+export function referenceSourceLabel({ source, id, version }: ReferenceSource): string {
+  return version ? `${source} · ${id} · ${version}` : `${source} · ${id}`;
+}
+
+export function findProteinReferences(input: string) {
+  const query = input.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!query) return { kind: 'browse', records: PROTEIN_REFERENCES, versionedIds: [] };
+
+  const exact = PROTEIN_REFERENCES.filter((record) =>
+    [
+      record.accession, `${record.accession}@${UNIPROT.entryVersion}`,
+      HEMOGLOBIN_STRUCTURE.id, `${HEMOGLOBIN_STRUCTURE.id}@${HEMOGLOBIN_STRUCTURE.revision}`,
+      ...record.refseq.flatMap(({ gene, protein, transcript }) => [gene, protein, transcript]),
+    ].some((id) => id.toLowerCase() === query),
+  );
+  if (exact.length) return { kind: 'match', records: exact, versionedIds: [] };
+
+  const versionedIds = PROTEIN_REFERENCES.flatMap((record) =>
+    record.refseq.flatMap(({ protein, transcript }) => [protein, transcript]),
+  ).filter((id) => id.split('.')[0].toLowerCase() === query);
+  if (versionedIds.length) return { kind: 'version-required', records: [], versionedIds };
+
+  const records = PROTEIN_REFERENCES.filter((record) => record.name.toLowerCase().includes(query));
+  return { kind: records.length ? 'match' : 'outside', records, versionedIds: [] };
+}
+
+export function structureViewer(): string {
+  return `https://molstar.org/viewer/?pdb=${HEMOGLOBIN_STRUCTURE.id}`;
+}
+
+type ResearchNote = {
+  question: string;
+  measurement: string;
+  savedAt: string;
+  sources: string[];
+};
+
+const noteKey = (record: ProteinReference) => `genopedia.reference-note.v1.${record.accession}`;
+
+export function readResearchNote(storage: Pick<Storage, 'getItem'>, record: ProteinReference): ResearchNote | null {
+  try {
+    const raw = storage.getItem(noteKey(record));
+    if (!raw) return null;
+    const note: ResearchNote = JSON.parse(raw);
+    if (typeof note?.question === 'string' && typeof note.measurement === 'string' &&
+        typeof note.savedAt === 'string' && Array.isArray(note.sources) &&
+        note.sources.every((source) => typeof source === 'string')) return note;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function saveResearchNote(
+  storage: Pick<Storage, 'setItem'>, record: ProteinReference, question: string, measurement: string,
+): ResearchNote {
+  const note = {
+    question,
+    measurement,
+    savedAt: new Date().toISOString(),
+    sources: referenceLinks(record).map((source) => `${referenceSourceLabel(source)} — ${source.url}`),
+  };
+  storage.setItem(noteKey(record), JSON.stringify(note));
+  return note;
 }
