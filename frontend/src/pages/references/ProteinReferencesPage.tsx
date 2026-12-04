@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -6,6 +6,8 @@ import {
   saveResearchNote, structureViewer,
 } from '../../lib/proteinReferences';
 import type { ProteinReference } from '../../lib/proteinReferences';
+import { alphafoldEntryUrl, fetchLiveReference, rcsbEntryUrl } from '../../lib/proteinLiveSources';
+import type { LiveReferenceData } from '../../lib/proteinLiveSources';
 
 const linkStyle = 'font-medium text-brand-300 underline underline-offset-4 hover:text-brand-200';
 const panelStyle = 'rounded-xl border border-slate-800 bg-slate-900 p-5';
@@ -23,6 +25,34 @@ function RecordView({ record }: { record: ProteinReference }) {
   const [question, setQuestion] = useState(note?.question ?? '');
   const [measurement, setMeasurement] = useState(note?.measurement ?? '');
   const [storageError, setStorageError] = useState(false);
+  const [live, setLive] = useState<LiveReferenceData | null>(null);
+  const [liveLoading, setLiveLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLive(null);
+    setLiveLoading(true);
+    fetchLiveReference(record.accession, HEMOGLOBIN_STRUCTURE.id)
+      .then((data) => {
+        if (!cancelled) {
+          setLive(data);
+          setLiveLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLive(null);
+          setLiveLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [record.accession]);
+
+  const uniprot = live?.uniprot ?? null;
+  const rcsb = live?.rcsb ?? null;
+  const alphafold = live?.alphafold ?? null;
 
   function saveNotes(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,6 +77,39 @@ function RecordView({ record }: { record: ProteinReference }) {
             <li key={link.id}><a href={link.url} target="_blank" rel="noreferrer" className={linkStyle}>{referenceSourceLabel(link)}</a></li>
           ))}
         </ul>
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live UniProtKB record">
+          <h3 className="font-medium">Live record · UniProtKB</h3>
+          {liveLoading && <p className="mt-2 text-sm text-slate-400" role="status">Loading the live UniProtKB record…</p>}
+          {!liveLoading && uniprot?.status === 'ok' && (
+            <div className="mt-2 text-sm">
+              <p>{uniprot.proteinName} · {uniprot.organism} · {uniprot.uniprotId} · {uniprot.entryType}</p>
+              <dl className="mt-2 space-y-1">
+                <div><dt className="inline font-medium">Sequence length</dt><dd className="inline"> · {uniprot.length ?? 'not stated'} amino acids</dd></div>
+                {uniprot.release && <div><dt className="inline font-medium">UniProt release</dt><dd className="inline"> · {uniprot.release}</dd></div>}
+                <div><dt className="inline font-medium">Experimental structures</dt><dd className="inline"> · {uniprot.pdbIds.length} PDB entries cross-referenced by UniProtKB</dd></div>
+              </dl>
+              {uniprot.pdbIds.length > 0 && (
+                <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-label="Experimental structures for this protein">
+                  {uniprot.pdbIds.slice(0, 8).map((pdbId) => (
+                    <a key={pdbId} href={rcsbEntryUrl(pdbId)} target="_blank" rel="noreferrer" className={linkStyle}>{pdbId}</a>
+                  ))}
+                  {uniprot.pdbIds.length > 8 && (
+                    <a href={uniprot.url} target="_blank" rel="noreferrer" className={linkStyle}>+{uniprot.pdbIds.length - 8} more at UniProtKB</a>
+                  )}
+                </p>
+              )}
+              <p className="mt-2 text-sm">
+                <a href={uniprot.url} target="_blank" rel="noreferrer" className={linkStyle}>Open canonical record at UniProtKB</a>
+              </p>
+            </div>
+          )}
+          {!liveLoading && uniprot?.status === 'not_found' && (
+            <p className="mt-2 text-sm text-amber-200" role="status">UniProtKB has no record for {record.accession}. The accession may be retired or merged — the curated record above is shown instead.</p>
+          )}
+          {!liveLoading && (live === null || uniprot?.status === 'unavailable') && (
+            <p className="mt-2 text-sm text-amber-200" role="status">Live UniProtKB data is unavailable right now — the curated record above is shown instead.</p>
+          )}
+        </div>
       </section>
 
       <section className={panelStyle} aria-labelledby="structure-title">
@@ -65,14 +128,61 @@ function RecordView({ record }: { record: ProteinReference }) {
             <p className="mt-3 text-sm">
               <a href={HEMOGLOBIN_STRUCTURE.publication} target="_blank" rel="noreferrer" className={linkStyle}>Structure publication</a>
             </p>
+            <div className="mt-3 border-t border-slate-800 pt-3" aria-label="Live RCSB PDB entry">
+              <h4 className="text-sm font-medium">Live entry · RCSB PDB</h4>
+              {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading the live RCSB PDB entry…</p>}
+              {!liveLoading && rcsb?.status === 'ok' && (
+                <div className="mt-1 text-sm">
+                  <p className="text-slate-300">{rcsb.title}</p>
+                  <dl className="mt-2 space-y-1">
+                    <div><dt className="inline font-medium">Method</dt><dd className="inline"> · {rcsb.method}</dd></div>
+                    {rcsb.resolution !== null && <div><dt className="inline font-medium">Resolution</dt><dd className="inline"> · {rcsb.resolution} Å</dd></div>}
+                    {rcsb.releaseDate && <div><dt className="inline font-medium">Released</dt><dd className="inline"> · {rcsb.releaseDate}</dd></div>}
+                    {rcsb.depositionDate && <div><dt className="inline font-medium">Deposited</dt><dd className="inline"> · {rcsb.depositionDate}</dd></div>}
+                  </dl>
+                  <p className="mt-2 text-sm">
+                    <a href={rcsb.url} target="_blank" rel="noreferrer" className={linkStyle}>Open entry at RCSB PDB</a>
+                  </p>
+                </div>
+              )}
+              {!liveLoading && rcsb?.status === 'not_found' && (
+                <p className="mt-1 text-sm text-amber-200" role="status">RCSB PDB has no entry {HEMOGLOBIN_STRUCTURE.id} — the curated structure summary above is shown instead.</p>
+              )}
+              {!liveLoading && (live === null || rcsb?.status === 'unavailable') && (
+                <p className="mt-1 text-sm text-amber-200" role="status">Live RCSB PDB data is unavailable right now — the curated structure summary above is shown instead.</p>
+              )}
+            </div>
             <button type="button" className={`mt-3 ${buttonStyle}`} aria-pressed={viewer} onClick={() => setViewer(!viewer)}>
               {viewer ? 'Hide interactive 3D' : 'View experimental structure'}
             </button>
           </div>
           <div>
             <h3 className="font-medium">Predicted · AlphaFold DB</h3>
-            <p className="mt-2 text-sm text-slate-400">Single-chain prediction. The model revision is not pinned in this catalog. Review confidence at the source.</p>
-            <a href={`https://alphafold.ebi.ac.uk/entry/${record.accession}`} target="_blank" rel="noreferrer" className={`mt-3 inline-block text-sm ${linkStyle}`}>Open prediction at AlphaFold DB</a>
+            {liveLoading && <p className="mt-2 text-sm text-slate-400" role="status">Loading the live AlphaFold DB prediction…</p>}
+            {!liveLoading && alphafold?.status === 'ok' && (
+              <div className="mt-2 text-sm">
+                <p className="text-slate-300">Single-chain prediction · model {alphafold.modelId} · version {alphafold.version ?? 'not stated'}</p>
+                <dl className="mt-2 space-y-1">
+                  {alphafold.meanPlddt !== null && <div><dt className="inline font-medium">Mean pLDDT</dt><dd className="inline"> · {alphafold.meanPlddt.toFixed(2)}</dd></div>}
+                  {alphafold.fractionVeryHigh !== null && <div><dt className="inline font-medium">Residues with very high confidence</dt><dd className="inline"> · {(alphafold.fractionVeryHigh * 100).toFixed(1)}%</dd></div>}
+                </dl>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                  <a href={alphafold.url} target="_blank" rel="noreferrer" className={linkStyle}>Open prediction at AlphaFold DB</a>
+                  {alphafold.cifUrl && <a href={alphafold.cifUrl} target="_blank" rel="noreferrer" className={linkStyle}>Model file (CIF)</a>}
+                  {alphafold.pdbUrl && <a href={alphafold.pdbUrl} target="_blank" rel="noreferrer" className={linkStyle}>Model file (PDB)</a>}
+                </p>
+                <p className="mt-2 text-sm text-slate-400">Confidence is per-residue pLDDT from AlphaFold DB; a high mean does not prove function or activity.</p>
+              </div>
+            )}
+            {!liveLoading && alphafold?.status === 'not_found' && (
+              <p className="mt-2 text-sm text-amber-200" role="status">AlphaFold DB has no prediction for {record.accession}.</p>
+            )}
+            {!liveLoading && (live === null || alphafold?.status === 'unavailable') && (
+              <p className="mt-2 text-sm text-amber-200" role="status">Live AlphaFold DB data is unavailable right now — review confidence at the source.</p>
+            )}
+            {!liveLoading && alphafold?.status !== 'ok' && (
+              <a href={alphafoldEntryUrl(record.accession)} target="_blank" rel="noreferrer" className={`mt-3 inline-block text-sm ${linkStyle}`}>Open prediction at AlphaFold DB</a>
+            )}
           </div>
         </div>
         {viewer && (
@@ -130,6 +240,7 @@ export function ProteinReferencesPage() {
         <Link to="/" className={linkStyle}>← Back to Genopedia</Link>
         <h1 className="mt-6 text-3xl font-bold">Protein references</h1>
         <p className="mt-2 text-slate-400">Explore curated human hemoglobin records by gene, UniProtKB or RefSeq accession, PDB ID, or name.</p>
+        <p className="mt-2 text-sm text-slate-400">Record, structure and source data are fetched live from UniProtKB, RCSB PDB and AlphaFold DB. The curated record stays visible when a source is unreachable.</p>
         <form onSubmit={search} className="mt-6">
           <label htmlFor="reference-query" className="block text-sm font-medium">Gene, source identifier or protein name</label>
           <p id="reference-query-help" className="mt-1 text-sm text-slate-400">Use versioned RefSeq accessions, or add an entry revision with @, as in 4HHB@4.3.</p>
