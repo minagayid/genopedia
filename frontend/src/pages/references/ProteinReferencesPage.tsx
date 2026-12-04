@@ -6,8 +6,8 @@ import {
   saveResearchNote, structureViewer,
 } from '../../lib/proteinReferences';
 import type { ProteinReference } from '../../lib/proteinReferences';
-import { alphafoldEntryUrl, fetchLiveReference, rcsbEntryUrl } from '../../lib/proteinLiveSources';
-import type { LiveReferenceData } from '../../lib/proteinLiveSources';
+import { alphafoldEntryUrl, fetchLiveReferenceExtended, rcsbEntryUrl } from '../../lib/proteinLiveSources';
+import type { LiveReferenceExtended } from '../../lib/proteinLiveSources';
 
 const linkStyle = 'font-medium text-brand-300 underline underline-offset-4 hover:text-brand-200';
 const panelStyle = 'rounded-xl border border-slate-800 bg-slate-900 p-5';
@@ -25,14 +25,18 @@ function RecordView({ record }: { record: ProteinReference }) {
   const [question, setQuestion] = useState(note?.question ?? '');
   const [measurement, setMeasurement] = useState(note?.measurement ?? '');
   const [storageError, setStorageError] = useState(false);
-  const [live, setLive] = useState<LiveReferenceData | null>(null);
+  const [live, setLive] = useState<LiveReferenceExtended | null>(null);
   const [liveLoading, setLiveLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLive(null);
     setLiveLoading(true);
-    fetchLiveReference(record.accession, HEMOGLOBIN_STRUCTURE.id)
+    fetchLiveReferenceExtended(
+      record.accession,
+      record.refseq.map(({ gene }) => gene),
+      HEMOGLOBIN_STRUCTURE.id,
+    )
       .then((data) => {
         if (!cancelled) {
           setLive(data);
@@ -194,6 +198,184 @@ function RecordView({ record }: { record: ProteinReference }) {
         )}
       </section>
 
+      <section className={panelStyle} aria-labelledby="additional-sources-title">
+        <h2 id="additional-sources-title" className="text-xl font-semibold">Additional reference sources</h2>
+        <p className="mt-2 text-sm text-slate-400">Live records from Ensembl, NCBI Gene, InterPro, STRING, IntAct, QuickGO and Reactome. Each source is fetched independently; a missing or unreachable source is labelled, never filled in.</p>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live Ensembl genes">
+          <h3 className="font-medium">Genes · Ensembl</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading Ensembl genes…</p>}
+          {!liveLoading && live?.ensembl.status === 'ok' && (
+            <ul className="mt-2 space-y-3 text-sm">
+              {live.ensembl.genes.map((gene) => (
+                <li key={gene.ensemblId}>
+                  <a href={gene.url} target="_blank" rel="noreferrer" className={linkStyle}>{gene.displayName} · {gene.ensemblId}</a>
+                  <p className="mt-1 text-slate-300">{gene.description}</p>
+                  <p className="text-slate-400">
+                    {[gene.assembly, gene.location ? `chr ${gene.location}` : null, gene.canonicalTranscript ? `canonical transcript ${gene.canonicalTranscript}` : null].filter(Boolean).join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!liveLoading && live?.ensembl.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Ensembl has no gene record for {record.refseq.map(({ gene }) => gene).join(' / ')}.</p>
+          )}
+          {!liveLoading && (live === null || live?.ensembl.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live Ensembl data is unavailable right now.</p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live NCBI Gene records">
+          <h3 className="font-medium">Genes · NCBI Gene</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading NCBI Gene records…</p>}
+          {!liveLoading && live?.ncbi.status === 'ok' && (
+            <ul className="mt-2 space-y-3 text-sm">
+              {live.ncbi.genes.map((gene) => (
+                <li key={gene.geneId}>
+                  <a href={gene.url} target="_blank" rel="noreferrer" className={linkStyle}>{gene.name} · Gene ID {gene.geneId}</a>
+                  <p className="mt-1 text-slate-300">{gene.description}</p>
+                  <p className="text-slate-400">
+                    {[gene.chromosome ? `chromosome ${gene.chromosome}` : null, gene.mapLocation, gene.aliases.length > 0 ? `also known as ${gene.aliases.join(', ')}` : null].filter(Boolean).join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!liveLoading && live?.ncbi.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">NCBI Gene has no record for {record.refseq.map(({ gene }) => gene).join(' / ')}.</p>
+          )}
+          {!liveLoading && (live === null || live?.ncbi.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live NCBI Gene data is unavailable right now.</p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live InterPro entries">
+          <h3 className="font-medium">Domains &amp; families · InterPro</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading InterPro entries…</p>}
+          {!liveLoading && live?.interpro.status === 'ok' && (
+            <div className="mt-2 text-sm">
+              <p>{live.interpro.count} InterPro entries for this protein, including Pfam and other member databases.</p>
+              <ul className="mt-2 space-y-3">
+                {live.interpro.entries.map((entry) => (
+                  <li key={entry.accession}>
+                    <a href={entry.url} target="_blank" rel="noreferrer" className={linkStyle}>{entry.accession} · {entry.name}</a>
+                    <p className="mt-1 text-slate-400">
+                      {entry.type}
+                      {entry.memberDatabases.length > 0 && (
+                        <> · {entry.memberDatabases.map(({ db, id, name }) => `${db} ${id} ${name}`).join(' · ')}</>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!liveLoading && live?.interpro.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">InterPro has no entries for {record.accession}.</p>
+          )}
+          {!liveLoading && (live === null || live?.interpro.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live InterPro data is unavailable right now.</p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live STRING interaction partners">
+          <h3 className="font-medium">Interactions · STRING</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading the STRING interaction network…</p>}
+          {!liveLoading && live?.string.status === 'ok' && (
+            <div className="mt-2 text-sm">
+              <p>Top interaction partners{live.string.selfName ? ` for ${live.string.selfName}` : ''} by combined score.</p>
+              <ul className="mt-2 space-y-1">
+                {live.string.partners.map((partner) => (
+                  <li key={partner.stringId}>{partner.name} · score {partner.score.toFixed(3)}</li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm">
+                <a href={live.string.url} target="_blank" rel="noreferrer" className={linkStyle}>Open interaction network at STRING</a>
+              </p>
+            </div>
+          )}
+          {!liveLoading && live?.string.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">STRING has no interaction network for {record.accession}.</p>
+          )}
+          {!liveLoading && (live === null || live?.string.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live STRING data is unavailable right now.</p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live IntAct interactor">
+          <h3 className="font-medium">Interactions · IntAct</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading the IntAct interactor record…</p>}
+          {!liveLoading && live?.intact.status === 'ok' && (
+            <div className="mt-2 text-sm">
+              <p>{live.intact.name} · {live.intact.intactId} · {live.intact.type} · {live.intact.species}</p>
+              <p className="mt-1 text-slate-300">{live.intact.description}</p>
+              <p className="mt-2 text-sm">
+                <a href={live.intact.url} target="_blank" rel="noreferrer" className={linkStyle}>Search this protein at IntAct</a>
+              </p>
+            </div>
+          )}
+          {!liveLoading && live?.intact.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">IntAct has no interactor record for {record.accession}.</p>
+          )}
+          {!liveLoading && (live === null || live?.intact.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live IntAct data is unavailable right now.</p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live Gene Ontology annotations">
+          <h3 className="font-medium">Functions · Gene Ontology (QuickGO)</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading Gene Ontology annotations…</p>}
+          {!liveLoading && live?.quickgo.status === 'ok' && (
+            <div className="mt-2 text-sm">
+              <p>{live.quickgo.totalHits} GO annotations for this protein.</p>
+              <ul className="mt-2 space-y-1">
+                {live.quickgo.annotations.map((annotation) => (
+                  <li key={annotation.goId}>
+                    <a href={`https://www.ebi.ac.uk/QuickGO/term/${annotation.goId}`} target="_blank" rel="noreferrer" className={linkStyle}>{annotation.goId}</a>
+                    {annotation.goName ? ` · ${annotation.goName}` : ''} · {annotation.aspect} · evidence {annotation.evidenceCode}
+                    {annotation.reference ? ` · ${annotation.reference}` : ''}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm">
+                <a href={live.quickgo.url} target="_blank" rel="noreferrer" className={linkStyle}>Open all annotations at QuickGO</a>
+              </p>
+            </div>
+          )}
+          {!liveLoading && live?.quickgo.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">QuickGO has no annotations for {record.accession}.</p>
+          )}
+          {!liveLoading && (live === null || live?.quickgo.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live QuickGO data is unavailable right now.</p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live Reactome entries">
+          <h3 className="font-medium">Pathways · Reactome</h3>
+          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading Reactome entries…</p>}
+          {!liveLoading && live?.reactome.status === 'ok' && (
+            <div className="mt-2 text-sm">
+              <p>Reactome records for this protein. Open an entry to see its pathways at the source.</p>
+              <ul className="mt-2 space-y-1">
+                {live.reactome.entries.map((entry) => (
+                  <li key={entry.stId}>
+                    <a href={`https://reactome.org/PathwayBrowser/${entry.stId}`} target="_blank" rel="noreferrer" className={linkStyle}>{entry.stId} · {entry.name}</a>
+                    {` · ${entry.type}`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!liveLoading && live?.reactome.status === 'not_found' && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Reactome has no entry for {record.accession}.</p>
+          )}
+          {!liveLoading && (live === null || live?.reactome.status === 'unavailable') && (
+            <p className="mt-1 text-sm text-amber-200" role="status">Live Reactome data is unavailable right now.</p>
+          )}
+        </div>
+      </section>
+
       <form className={panelStyle} onSubmit={saveNotes} aria-labelledby="research-notes">
         <h2 id="research-notes" className="text-xl font-semibold">Research Studio</h2>
         <p className="mt-2 text-sm text-slate-400">Save a note with its reference sources in this browser. Use public research information.</p>
@@ -240,7 +422,7 @@ export function ProteinReferencesPage() {
         <Link to="/" className={linkStyle}>← Back to Genopedia</Link>
         <h1 className="mt-6 text-3xl font-bold">Protein references</h1>
         <p className="mt-2 text-slate-400">Explore curated human hemoglobin records by gene, UniProtKB or RefSeq accession, PDB ID, or name.</p>
-        <p className="mt-2 text-sm text-slate-400">Record, structure and source data are fetched live from UniProtKB, RCSB PDB and AlphaFold DB. The curated record stays visible when a source is unreachable.</p>
+        <p className="mt-2 text-sm text-slate-400">Record, structure and source data are fetched live from UniProtKB, RCSB PDB and AlphaFold DB, plus Ensembl, NCBI Gene, InterPro, STRING, IntAct, QuickGO and Reactome. The curated record stays visible when a source is unreachable.</p>
         <form onSubmit={search} className="mt-6">
           <label htmlFor="reference-query" className="block text-sm font-medium">Gene, source identifier or protein name</label>
           <p id="reference-query-help" className="mt-1 text-sm text-slate-400">Use versioned RefSeq accessions, or add an entry revision with @, as in 4HHB@4.3.</p>
