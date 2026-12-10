@@ -6,8 +6,8 @@ import {
   saveResearchNote, structureViewer,
 } from '../../lib/proteinReferences';
 import type { ProteinReference } from '../../lib/proteinReferences';
-import { alphafoldEntryUrl, fetchLiveReferenceExtended, rcsbEntryUrl } from '../../lib/proteinLiveSources';
-import type { LiveReferenceExtended } from '../../lib/proteinLiveSources';
+import { alphafoldEntryUrl, loadLiveReferenceSources, rcsbEntryUrl } from '../../lib/proteinLiveSources';
+import type { LiveReferenceProgress } from '../../lib/proteinLiveSources';
 
 const linkStyle = 'font-medium text-brand-300 underline underline-offset-4 hover:text-brand-200';
 const panelStyle = 'rounded-xl border border-slate-800 bg-slate-900 p-5';
@@ -25,38 +25,22 @@ function RecordView({ record }: { record: ProteinReference }) {
   const [question, setQuestion] = useState(note?.question ?? '');
   const [measurement, setMeasurement] = useState(note?.measurement ?? '');
   const [storageError, setStorageError] = useState(false);
-  const [live, setLive] = useState<LiveReferenceExtended | null>(null);
-  const [liveLoading, setLiveLoading] = useState(true);
+  const [live, setLive] = useState<LiveReferenceProgress>({});
+  const genes = record.refseq.map(({ gene }) => gene).join(',');
 
   useEffect(() => {
-    let cancelled = false;
-    setLive(null);
-    setLiveLoading(true);
-    fetchLiveReferenceExtended(
+    const controller = new AbortController();
+    void loadLiveReferenceSources(
       record.accession,
-      record.refseq.map(({ gene }) => gene),
+      genes.split(','),
       HEMOGLOBIN_STRUCTURE.id,
-    )
-      .then((data) => {
-        if (!cancelled) {
-          setLive(data);
-          setLiveLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLive(null);
-          setLiveLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [record.accession]);
+      (key, result) => setLive((previous) => ({ ...previous, [key]: result })),
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [record.accession, genes]);
 
-  const uniprot = live?.uniprot ?? null;
-  const rcsb = live?.rcsb ?? null;
-  const alphafold = live?.alphafold ?? null;
+  const { uniprot, rcsb, alphafold } = live;
 
   function saveNotes(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,8 +67,8 @@ function RecordView({ record }: { record: ProteinReference }) {
         </ul>
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live UniProtKB record">
           <h3 className="font-medium">Live record · UniProtKB</h3>
-          {liveLoading && <p className="mt-2 text-sm text-slate-400" role="status">Loading the live UniProtKB record…</p>}
-          {!liveLoading && uniprot?.status === 'ok' && (
+          {uniprot === undefined && <p className="mt-2 text-sm text-slate-400" role="status">Loading the live UniProtKB record…</p>}
+          {uniprot !== undefined && uniprot?.status === 'ok' && (
             <div className="mt-2 text-sm">
               <p>{uniprot.proteinName} · {uniprot.organism} · {uniprot.uniprotId} · {uniprot.entryType}</p>
               <dl className="mt-2 space-y-1">
@@ -107,10 +91,10 @@ function RecordView({ record }: { record: ProteinReference }) {
               </p>
             </div>
           )}
-          {!liveLoading && uniprot?.status === 'not_found' && (
+          {uniprot !== undefined && uniprot?.status === 'not_found' && (
             <p className="mt-2 text-sm text-amber-200" role="status">UniProtKB has no record for {record.accession}. The accession may be retired or merged — the curated record above is shown instead.</p>
           )}
-          {!liveLoading && (live === null || uniprot?.status === 'unavailable') && (
+          {uniprot !== undefined && (uniprot === null || uniprot?.status === 'unavailable') && (
             <p className="mt-2 text-sm text-amber-200" role="status">Live UniProtKB data is unavailable right now — the curated record above is shown instead.</p>
           )}
         </div>
@@ -134,8 +118,8 @@ function RecordView({ record }: { record: ProteinReference }) {
             </p>
             <div className="mt-3 border-t border-slate-800 pt-3" aria-label="Live RCSB PDB entry">
               <h4 className="text-sm font-medium">Live entry · RCSB PDB</h4>
-              {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading the live RCSB PDB entry…</p>}
-              {!liveLoading && rcsb?.status === 'ok' && (
+              {rcsb === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading the live RCSB PDB entry…</p>}
+              {rcsb !== undefined && rcsb?.status === 'ok' && (
                 <div className="mt-1 text-sm">
                   <p className="text-slate-300">{rcsb.title}</p>
                   <dl className="mt-2 space-y-1">
@@ -149,10 +133,10 @@ function RecordView({ record }: { record: ProteinReference }) {
                   </p>
                 </div>
               )}
-              {!liveLoading && rcsb?.status === 'not_found' && (
+              {rcsb !== undefined && rcsb?.status === 'not_found' && (
                 <p className="mt-1 text-sm text-amber-200" role="status">RCSB PDB has no entry {HEMOGLOBIN_STRUCTURE.id} — the curated structure summary above is shown instead.</p>
               )}
-              {!liveLoading && (live === null || rcsb?.status === 'unavailable') && (
+              {rcsb !== undefined && (rcsb === null || rcsb?.status === 'unavailable') && (
                 <p className="mt-1 text-sm text-amber-200" role="status">Live RCSB PDB data is unavailable right now — the curated structure summary above is shown instead.</p>
               )}
             </div>
@@ -162,8 +146,8 @@ function RecordView({ record }: { record: ProteinReference }) {
           </div>
           <div>
             <h3 className="font-medium">Predicted · AlphaFold DB</h3>
-            {liveLoading && <p className="mt-2 text-sm text-slate-400" role="status">Loading the live AlphaFold DB prediction…</p>}
-            {!liveLoading && alphafold?.status === 'ok' && (
+            {alphafold === undefined && <p className="mt-2 text-sm text-slate-400" role="status">Loading the live AlphaFold DB prediction…</p>}
+            {alphafold !== undefined && alphafold?.status === 'ok' && (
               <div className="mt-2 text-sm">
                 <p className="text-slate-300">Single-chain prediction · model {alphafold.modelId} · version {alphafold.version ?? 'not stated'}</p>
                 <dl className="mt-2 space-y-1">
@@ -178,13 +162,13 @@ function RecordView({ record }: { record: ProteinReference }) {
                 <p className="mt-2 text-sm text-slate-400">Confidence is per-residue pLDDT from AlphaFold DB; a high mean does not prove function or activity.</p>
               </div>
             )}
-            {!liveLoading && alphafold?.status === 'not_found' && (
+            {alphafold !== undefined && alphafold?.status === 'not_found' && (
               <p className="mt-2 text-sm text-amber-200" role="status">AlphaFold DB has no prediction for {record.accession}.</p>
             )}
-            {!liveLoading && (live === null || alphafold?.status === 'unavailable') && (
+            {alphafold !== undefined && (alphafold === null || alphafold?.status === 'unavailable') && (
               <p className="mt-2 text-sm text-amber-200" role="status">Live AlphaFold DB data is unavailable right now — review confidence at the source.</p>
             )}
-            {!liveLoading && alphafold?.status !== 'ok' && (
+            {alphafold !== undefined && alphafold?.status !== 'ok' && (
               <a href={alphafoldEntryUrl(record.accession)} target="_blank" rel="noreferrer" className={`mt-3 inline-block text-sm ${linkStyle}`}>Open prediction at AlphaFold DB</a>
             )}
           </div>
@@ -204,8 +188,8 @@ function RecordView({ record }: { record: ProteinReference }) {
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live Ensembl genes">
           <h3 className="font-medium">Genes · Ensembl</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading Ensembl genes…</p>}
-          {!liveLoading && live?.ensembl.status === 'ok' && (
+          {live.ensembl === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading Ensembl genes…</p>}
+          {live.ensembl !== undefined && live.ensembl?.status === 'ok' && (
             <ul className="mt-2 space-y-3 text-sm">
               {live.ensembl.genes.map((gene) => (
                 <li key={gene.ensemblId}>
@@ -218,18 +202,18 @@ function RecordView({ record }: { record: ProteinReference }) {
               ))}
             </ul>
           )}
-          {!liveLoading && live?.ensembl.status === 'not_found' && (
+          {live.ensembl !== undefined && live.ensembl?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">Ensembl has no gene record for {record.refseq.map(({ gene }) => gene).join(' / ')}.</p>
           )}
-          {!liveLoading && (live === null || live?.ensembl.status === 'unavailable') && (
+          {live.ensembl !== undefined && (live.ensembl === null || live.ensembl?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live Ensembl data is unavailable right now.</p>
           )}
         </div>
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live NCBI Gene records">
           <h3 className="font-medium">Genes · NCBI Gene</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading NCBI Gene records…</p>}
-          {!liveLoading && live?.ncbi.status === 'ok' && (
+          {live.ncbi === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading NCBI Gene records…</p>}
+          {live.ncbi !== undefined && live.ncbi?.status === 'ok' && (
             <ul className="mt-2 space-y-3 text-sm">
               {live.ncbi.genes.map((gene) => (
                 <li key={gene.geneId}>
@@ -242,18 +226,18 @@ function RecordView({ record }: { record: ProteinReference }) {
               ))}
             </ul>
           )}
-          {!liveLoading && live?.ncbi.status === 'not_found' && (
+          {live.ncbi !== undefined && live.ncbi?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">NCBI Gene has no record for {record.refseq.map(({ gene }) => gene).join(' / ')}.</p>
           )}
-          {!liveLoading && (live === null || live?.ncbi.status === 'unavailable') && (
+          {live.ncbi !== undefined && (live.ncbi === null || live.ncbi?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live NCBI Gene data is unavailable right now.</p>
           )}
         </div>
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live InterPro entries">
           <h3 className="font-medium">Domains &amp; families · InterPro</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading InterPro entries…</p>}
-          {!liveLoading && live?.interpro.status === 'ok' && (
+          {live.interpro === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading InterPro entries…</p>}
+          {live.interpro !== undefined && live.interpro?.status === 'ok' && (
             <div className="mt-2 text-sm">
               <p>{live.interpro.count} InterPro entries for this protein, including Pfam and other member databases.</p>
               <ul className="mt-2 space-y-3">
@@ -271,18 +255,18 @@ function RecordView({ record }: { record: ProteinReference }) {
               </ul>
             </div>
           )}
-          {!liveLoading && live?.interpro.status === 'not_found' && (
+          {live.interpro !== undefined && live.interpro?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">InterPro has no entries for {record.accession}.</p>
           )}
-          {!liveLoading && (live === null || live?.interpro.status === 'unavailable') && (
+          {live.interpro !== undefined && (live.interpro === null || live.interpro?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live InterPro data is unavailable right now.</p>
           )}
         </div>
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live STRING interaction partners">
           <h3 className="font-medium">Interactions · STRING</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading the STRING interaction network…</p>}
-          {!liveLoading && live?.string.status === 'ok' && (
+          {live.string === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading the STRING interaction network…</p>}
+          {live.string !== undefined && live.string?.status === 'ok' && (
             <div className="mt-2 text-sm">
               <p>Top interaction partners{live.string.selfName ? ` for ${live.string.selfName}` : ''} by combined score.</p>
               <ul className="mt-2 space-y-1">
@@ -295,18 +279,18 @@ function RecordView({ record }: { record: ProteinReference }) {
               </p>
             </div>
           )}
-          {!liveLoading && live?.string.status === 'not_found' && (
+          {live.string !== undefined && live.string?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">STRING has no interaction network for {record.accession}.</p>
           )}
-          {!liveLoading && (live === null || live?.string.status === 'unavailable') && (
+          {live.string !== undefined && (live.string === null || live.string?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live STRING data is unavailable right now.</p>
           )}
         </div>
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live IntAct interactor">
           <h3 className="font-medium">Interactions · IntAct</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading the IntAct interactor record…</p>}
-          {!liveLoading && live?.intact.status === 'ok' && (
+          {live.intact === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading the IntAct interactor record…</p>}
+          {live.intact !== undefined && live.intact?.status === 'ok' && (
             <div className="mt-2 text-sm">
               <p>{live.intact.name} · {live.intact.intactId} · {live.intact.type} · {live.intact.species}</p>
               <p className="mt-1 text-slate-300">{live.intact.description}</p>
@@ -315,18 +299,18 @@ function RecordView({ record }: { record: ProteinReference }) {
               </p>
             </div>
           )}
-          {!liveLoading && live?.intact.status === 'not_found' && (
+          {live.intact !== undefined && live.intact?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">IntAct has no interactor record for {record.accession}.</p>
           )}
-          {!liveLoading && (live === null || live?.intact.status === 'unavailable') && (
+          {live.intact !== undefined && (live.intact === null || live.intact?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live IntAct data is unavailable right now.</p>
           )}
         </div>
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live Gene Ontology annotations">
           <h3 className="font-medium">Functions · Gene Ontology (QuickGO)</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading Gene Ontology annotations…</p>}
-          {!liveLoading && live?.quickgo.status === 'ok' && (
+          {live.quickgo === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading Gene Ontology annotations…</p>}
+          {live.quickgo !== undefined && live.quickgo?.status === 'ok' && (
             <div className="mt-2 text-sm">
               <p>{live.quickgo.totalHits} GO annotations for this protein.</p>
               <ul className="mt-2 space-y-1">
@@ -343,18 +327,18 @@ function RecordView({ record }: { record: ProteinReference }) {
               </p>
             </div>
           )}
-          {!liveLoading && live?.quickgo.status === 'not_found' && (
+          {live.quickgo !== undefined && live.quickgo?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">QuickGO has no annotations for {record.accession}.</p>
           )}
-          {!liveLoading && (live === null || live?.quickgo.status === 'unavailable') && (
+          {live.quickgo !== undefined && (live.quickgo === null || live.quickgo?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live QuickGO data is unavailable right now.</p>
           )}
         </div>
 
         <div className="mt-4 border-t border-slate-800 pt-4" aria-label="Live Reactome entries">
           <h3 className="font-medium">Pathways · Reactome</h3>
-          {liveLoading && <p className="mt-1 text-sm text-slate-400" role="status">Loading Reactome entries…</p>}
-          {!liveLoading && live?.reactome.status === 'ok' && (
+          {live.reactome === undefined && <p className="mt-1 text-sm text-slate-400" role="status">Loading Reactome entries…</p>}
+          {live.reactome !== undefined && live.reactome?.status === 'ok' && (
             <div className="mt-2 text-sm">
               <p>Reactome records for this protein. Open an entry to see its pathways at the source.</p>
               <ul className="mt-2 space-y-1">
@@ -367,10 +351,10 @@ function RecordView({ record }: { record: ProteinReference }) {
               </ul>
             </div>
           )}
-          {!liveLoading && live?.reactome.status === 'not_found' && (
+          {live.reactome !== undefined && live.reactome?.status === 'not_found' && (
             <p className="mt-1 text-sm text-amber-200" role="status">Reactome has no entry for {record.accession}.</p>
           )}
-          {!liveLoading && (live === null || live?.reactome.status === 'unavailable') && (
+          {live.reactome !== undefined && (live.reactome === null || live.reactome?.status === 'unavailable') && (
             <p className="mt-1 text-sm text-amber-200" role="status">Live Reactome data is unavailable right now.</p>
           )}
         </div>

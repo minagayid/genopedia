@@ -794,3 +794,54 @@ export async function fetchLiveReferenceExtended(
   ]);
   return { ...base, ensembl, ncbi, interpro, string, intact, quickgo, reactome };
 }
+
+export type LiveReferenceProgress = { [K in keyof LiveReferenceExtended]?: LiveReferenceExtended[K] | null };
+
+/** Report each provider separately. Undefined means pending; null means an unexpected source failure. */
+export async function loadLiveReferenceSources(
+  accession: string,
+  geneSymbols: string[],
+  pdbId: string,
+  onSource: <K extends keyof LiveReferenceExtended>(key: K, result: LiveReferenceExtended[K] | null) => void,
+  signal: AbortSignal,
+  fetchFn: FetchFn = fetch,
+  timeoutMs = 12000,
+): Promise<void> {
+  const scopedFetch: FetchFn = async (input, init) => {
+    if (signal.aborted) throw signal.reason;
+    const timeoutSignal = init?.signal;
+    if (!timeoutSignal) return fetchFn(input, { ...init, signal });
+    if (typeof AbortSignal.any === 'function') {
+      return fetchFn(input, { ...init, signal: AbortSignal.any([signal, timeoutSignal]) });
+    }
+    // Older browsers still keep both record cancellation and the provider timeout.
+    const controller = new AbortController();
+    const abort = () => {
+      signal.removeEventListener('abort', abort);
+      timeoutSignal.removeEventListener('abort', abort);
+      controller.abort();
+    };
+    if (timeoutSignal.aborted) abort();
+    else {
+      signal.addEventListener('abort', abort, { once: true });
+      timeoutSignal.addEventListener('abort', abort, { once: true });
+    }
+    return fetchFn(input, { ...init, signal: controller.signal });
+  };
+  async function publish<K extends keyof LiveReferenceExtended>(key: K, request: Promise<LiveReferenceExtended[K]>) {
+    const result = await request.catch(() => null);
+    if (!signal.aborted) onSource(key, result);
+  }
+  await Promise.all([
+    publish('uniprot', fetchUniProtRecord(accession, scopedFetch, timeoutMs)),
+    publish('rcsb', fetchRcsbEntry(pdbId, scopedFetch, timeoutMs)),
+    publish('alphafold', fetchAlphaFoldPrediction(accession, scopedFetch, timeoutMs)),
+    publish('ensembl', fetchEnsemblGenes(geneSymbols, scopedFetch, timeoutMs)),
+    publish('ncbi', fetchNcbiGenes(geneSymbols, scopedFetch, timeoutMs)),
+    publish('interpro', fetchInterProEntries(accession, scopedFetch, timeoutMs)),
+    publish('string', fetchStringNetwork(accession, scopedFetch, timeoutMs)),
+    publish('intact', fetchIntactInteractor(accession, scopedFetch, timeoutMs)),
+    publish('quickgo', fetchQuickGoAnnotations(accession, scopedFetch, timeoutMs)),
+    publish('reactome', fetchReactomeEntries(accession, scopedFetch, timeoutMs)),
+  ]);
+}
