@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CuratedStructureViewer } from '../../components/references/CuratedStructureViewer';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -173,6 +174,7 @@ function RecordView({ record }: { record: ProteinReference }) {
             )}
           </div>
         </div>
+        <CuratedStructureViewer accession={record.accession} selectedChains={record.chains} />
         {viewer && (
           <div className="mt-5">
             <iframe title={`${record.name} experimental structure`} className="h-[440px] w-full rounded-lg border border-slate-800 bg-white"
