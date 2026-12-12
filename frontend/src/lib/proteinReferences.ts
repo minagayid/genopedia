@@ -116,7 +116,7 @@ export function readResearchNote(storage: Pick<Storage, 'getItem'>, record: Prot
     if (!raw) return null;
     const note: ResearchNote = JSON.parse(raw);
     if (typeof note?.question === 'string' && typeof note.measurement === 'string' &&
-        typeof note.savedAt === 'string' && Array.isArray(note.sources) &&
+        typeof note.savedAt === 'string' && Number.isFinite(Date.parse(note.savedAt)) && Array.isArray(note.sources) &&
         note.sources.every((source) => typeof source === 'string')) return note;
   } catch {
     return null;
@@ -135,4 +135,15 @@ export function saveResearchNote(
   };
   storage.setItem(noteKey(record), JSON.stringify(note));
   return note;
+}
+
+export function exportResearchNote(record: ProteinReference, note: ResearchNote): string {
+  return JSON.stringify({
+    format: 'genopedia.reference-note.v1',
+    accession: record.accession,
+    question: note.question,
+    measurement: note.measurement,
+    savedAt: note.savedAt,
+    sources: note.sources,
+  }, null, 2);
 }

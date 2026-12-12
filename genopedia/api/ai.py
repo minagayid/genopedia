@@ -29,7 +29,7 @@ SYSTEM_PROMPT=(
  "diagnosis, treatment advice, or propose DNA edits, and you say when evidence is "
  "insufficient. Keep answers concise and cite the numbers from the provided analysis."
 )
-_UNAVAILABLE_DETAIL="The Genopedia model is still in training and evaluation. This assistant activates automatically once a validated model endpoint is configured."
+_UNAVAILABLE_DETAIL="The account assistant is unavailable. Local tools and the optional metrics demo are separate."
 
 class AIQuery(BaseModel):
     question:str=Field(min_length=1,max_length=4000)
@@ -42,9 +42,9 @@ def _status()->dict:
     configured=bool(AI_MODEL_BASE_URL and AI_MODEL_NAME)
     return {
         "available":_configured(),
-        "state":AI_MODEL_STATE if configured else (AI_MODEL_STATE or "training"),
+        "state":"configured" if _configured() else ("disabled" if configured else "unconfigured"),
         "model":AI_MODEL_NAME or None,
-        "message":"Model endpoint configured and available." if _configured() else _UNAVAILABLE_DETAIL,
+        "message":"Model endpoint configured. This status does not test live inference." if _configured() else _UNAVAILABLE_DETAIL,
     }
 
 @router.get("/status")

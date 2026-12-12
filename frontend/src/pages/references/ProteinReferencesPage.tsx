@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   findProteinReferences, HEMOGLOBIN_STRUCTURE, readResearchNote, referenceLinks, referenceSourceLabel,
-  saveResearchNote, structureViewer,
+  saveResearchNote, exportResearchNote, structureViewer,
 } from '../../lib/proteinReferences';
 import type { ProteinReference } from '../../lib/proteinReferences';
 import { alphafoldEntryUrl, fetchLiveReferenceExtended, rcsbEntryUrl } from '../../lib/proteinLiveSources';
@@ -378,7 +378,7 @@ function RecordView({ record }: { record: ProteinReference }) {
 
       <form className={panelStyle} onSubmit={saveNotes} aria-labelledby="research-notes">
         <h2 id="research-notes" className="text-xl font-semibold">Research Studio</h2>
-        <p className="mt-2 text-sm text-slate-400">Save a note with its reference sources in this browser. Use public research information.</p>
+        <p className="mt-2 text-sm text-slate-400">Notes are stored in this browser only, not synced to your account. Export a saved copy before clearing site data. Use public information only.</p>
         <label htmlFor="study-question" className="mt-4 block text-sm font-medium">Question about this reference</label>
         <textarea required id="study-question" maxLength={500} className="mt-2 w-full rounded-md border border-slate-700 bg-slate-950 p-3"
           value={question} onChange={(event) => setQuestion(event.target.value)} />
@@ -389,6 +389,8 @@ function RecordView({ record }: { record: ProteinReference }) {
         {storageError && <p className="mt-3 text-sm text-amber-200" role="alert">This browser could not save the note. Your edits are still in the form.</p>}
         {note && <div className="mt-4 space-y-2 text-sm">
           <p role="status">Saved note for {record.accession} · <time dateTime={note.savedAt}>{new Date(note.savedAt).toLocaleString()}</time></p>
+          <a className={linkStyle} href={'data:application/json;charset=utf-8,' + encodeURIComponent(exportResearchNote(record, note))}
+            download={'genopedia-' + record.accession + '.json'}>Export saved note and sources (JSON)</a>
           <ul className="list-disc space-y-1 break-words pl-5" aria-label="Sources saved with the note">
             {note.sources.map((source) => <li key={source}>{source}</li>)}
           </ul>

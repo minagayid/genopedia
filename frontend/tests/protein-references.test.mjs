@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findProteinReferences, HEMOGLOBIN_STRUCTURE, readResearchNote, referenceLinks,
-  saveResearchNote, structureViewer,
+  saveResearchNote, exportResearchNote, structureViewer,
 } from '../src/lib/proteinReferences.ts';
 
 const matches = (query) => findProteinReferences(query).records.map(({ accession }) => accession);
@@ -50,4 +50,12 @@ test('research notes persist a source snapshot and stay scoped to their accessio
   assert.ok(saved.sources.some((source) => source.includes('HBA2 · NM_000517.6')));
   assert.equal(readResearchNote({ getItem: () => '{' }, alpha), null);
   assert.throws(() => saveResearchNote({ setItem() { throw new Error('storage disabled'); } }, alpha, 'Q', 'E'));
+});
+
+test('saved exports keep the original sources and exclude unrelated storage', () => {
+  const entry = record('P68871');
+  const saved = saveResearchNote({setItem() {}}, entry, 'Public note', 'Check reference');
+  const value = JSON.parse(exportResearchNote(entry, {...saved, unrelated: 'private'}));
+  assert.deepEqual(value, {format: 'genopedia.reference-note.v1', accession: 'P68871', ...saved});
+  assert.equal(readResearchNote({getItem: () => JSON.stringify({...saved, savedAt: 'invalid'})}, entry), null);
 });

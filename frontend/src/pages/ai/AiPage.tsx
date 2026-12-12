@@ -33,14 +33,12 @@ export function AiPage() {
           <Sparkles className="mx-auto mb-4 h-10 w-10 text-accent-400" />
           <div className="mb-3 flex items-center justify-center gap-2">
             <h2 className="text-lg font-semibold">Model status</h2>
-            <Badge tone={status.available ? 'green' : 'amber'}>{status.available ? 'available' : status.state}</Badge>
+            <Badge tone={status.available ? 'green' : 'amber'}>{status.available ? 'configured' : 'unavailable'}</Badge>
           </div>
           <p className="mx-auto max-w-md text-sm leading-relaxed text-slate-400">{status.message}</p>
           {!status.available && (
             <p className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-slate-500">
-              The assistant stays off until the Genopedia model finishes training and passes evaluation. When it turns
-              on, you will be able to ask questions about any of your stored analyses here — no fabricated answers in
-              the meantime.
+              Local analysis remains available. The optional metrics explanation uses a separate service and does not indicate that this assistant is ready.
             </p>
           )}
         </Card>

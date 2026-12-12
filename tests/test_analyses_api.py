@@ -71,7 +71,10 @@ class AnalysesApiTests(unittest.TestCase):
   self.assertEqual(r.status_code,200,r.text)
   self.assertGreaterEqual(r.json()["variant_count"],1);self.assertTrue(any(v["observed"]=="T" for v in r.json()["variants"]))
  def test_ai_endpoints_unavailable_until_configured(self):
-  self.assertEqual(self.client.get("/ai/status").json()["available"],False)
+  status=self.client.get("/ai/status").json()
+  self.assertFalse(status["available"])
+  self.assertIn(status["state"],("unconfigured","disabled"))
+  self.assertNotIn("training",status["message"].lower())
   r=self.client.post("/ai/query",json={"question":"what is the GC content?"},headers=self.auth)
   self.assertEqual(r.status_code,503);self.assertIn("state",r.json()["detail"])
  def test_analyses_require_auth(self):

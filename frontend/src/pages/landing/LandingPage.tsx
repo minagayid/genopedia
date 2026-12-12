@@ -29,7 +29,7 @@ const features = [
   {
     icon: Sparkles,
     title: 'Research AI assistant',
-    body: 'A Genopedia model is in training. Once it passes evaluation, the assistant will answer questions grounded in your analysis results.',
+    body: 'The optional metrics demo and the account assistant are separate. Check assistant status in your workspace.',
   },
 ];
 
@@ -68,9 +68,7 @@ export function LandingPage() {
           Your <span className="text-gradient">sequence analysis</span> workspace
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-400">
-          Inspect DNA and RNA sequences, generate reproducible quality reports, and keep every experiment in one private
-          account. Offline-deterministic core, cloud workspace, and an AI assistant that activates when its model is
-          validated.
+          Inspect records locally or save analyses in your account. Research Studio notes stay in this browser until you export them.
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
           <Link to={user ? paths.dashboard : paths.register}>
