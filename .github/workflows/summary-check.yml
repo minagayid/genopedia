@@ -1,0 +1,18 @@
+name: Review synthetic summary answers
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['scripts/summary-check.mjs']
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/summary-check.mjs --live
