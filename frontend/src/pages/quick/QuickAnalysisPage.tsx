@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { summarizeMetrics } from "../../lib/metricSummary.mjs";
 import { inspectSequences } from '../../lib/sequence.mjs';
 import type { SequenceInspection } from '../../lib/sequence.mjs';
 
@@ -57,15 +58,14 @@ export function QuickAnalysisPage() {
     setAiError('');
     setAiExplanation('');
     if (!aiConsent) { setAiError('Choose the consent box before sending derived metrics.'); return; }
-    const records = results.slice(0, 5).map((result, index) => ({
-      record_index: index + 1,
-      length: result.length,
-      gc_percent: Number((result.gc_fraction * 100).toFixed(2)),
-      ambiguous_count: result.ambiguous_count,
-      invalid_symbol_count: result.invalid_symbols.length,
-      quality_status: result.status,
-    }));
-    const input = 'Explain these derived synthetic-sequence quality metrics in plain language for research and education. Do not infer clinical meaning, disease risk, or treatment. State limitations. Metrics only; no raw sequence or record identifiers were sent. ' + JSON.stringify({ molecule, total_records: results.length, included_records: records });
+    let summary;
+    try {
+      summary = summarizeMetrics(results, molecule);
+    } catch {
+      setAiError('Recalculate the local metrics before sharing.');
+      return;
+    }
+    const input = 'Report only the supplied metrics. State that these summaries cannot identify a cause. Do not infer clinical meaning. ' + JSON.stringify(summary);
     if (input.length > 1200) { setAiError('The derived metrics exceed this demo limit; analyze five or fewer records at a time.'); return; }
     const requestId = ++active.current;
     pending.current?.abort();
@@ -86,6 +86,7 @@ export function QuickAnalysisPage() {
       const text = payload.choices?.[0]?.message?.content;
       if (typeof text !== 'string' || !text.trim()) throw new Error('The model returned an empty response.');
       if (payload.provider !== 'groq' && payload.provider !== 'cloudflare') throw new Error('Unknown AI provider.');
+      if (payload.provider === 'groq' && !groqConsent) throw new Error('Unexpected backup provider. The response was withheld.');
       if (active.current === requestId) setAiExplanation((payload.provider === 'groq' ? 'Groq' : 'Cloudflare') + ' · ' + text);
     } catch (cause) {
       if (active.current === requestId) setAiError(cause instanceof Error ? cause.message : 'Could not reach the AI gateway.');
@@ -142,12 +143,12 @@ export function QuickAnalysisPage() {
           <h2 id="ai-metrics-heading" className="sr-only">Optional AI metrics explanation</h2>
           <Card variant="glass">
             <h2 className="text-xl font-semibold">Optional AI explanation of metrics</h2>
-            <p className="mt-2 text-sm text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature. Input limit: 1,200 characters. Free demo limit: 8 per app per UTC day, 12 across the three apps, and 3 per IP per minute.</p>
+            <p className="mt-2 text-sm text-slate-300">The request includes the molecule type, total record count and the first {Math.min(results.length, 5)} of {results.length} metric summaries. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature. Input limit: 1,200 characters. Free demo limit: 8 per app per UTC day, 12 shared across the gateway, and 3 per IP per minute.</p>
             <label className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" disabled={aiLoading} checked={aiConsent} onChange={event => { setAiConsent(event.target.checked); setGroqConsent(false); }} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
             <label className="mt-2 flex gap-2 text-sm"><input type="checkbox" disabled={!aiConsent || aiLoading} checked={groqConsent} onChange={event => setGroqConsent(event.target.checked)} /> Optional: allow Groq to receive these same derived metrics once if Cloudflare inference fails and backup is enabled.</label>
             <Button type="button" onClick={explainMetrics} disabled={!aiConsent || aiLoading}>{aiLoading ? 'Generating…' : 'Explain derived metrics'}</Button>
             {aiError && <p className="mt-3 text-sm text-red-400" role="alert">{aiError}</p>}
-            {aiExplanation && <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-200" aria-live="polite"><strong>Model explanation · research/education only</strong>{'\n'}{aiExplanation}</div>}
+            {aiExplanation && <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-200" aria-live="polite"><strong>Model explanation · check against local results. These metrics cannot establish a cause.</strong>{'\n'}{aiExplanation}</div>}
           </Card>
         </section>}
       </div>
