@@ -25,17 +25,21 @@ const sizes: Record<Size, string> = {
   lg: 'h-12 px-6 text-base',
 };
 
+export function buttonClasses(variant: Variant = 'primary', size: Size = 'md', className?: string) {
+  return cn(
+    'inline-flex select-none items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950',
+    'disabled:pointer-events-none disabled:opacity-60',
+    sizes[size],
+    variants[variant],
+    className,
+  );
+}
+
 export function Button({ variant = 'primary', size = 'md', loading = false, className, children, disabled, ...props }: ButtonProps) {
   return (
     <button
-      className={cn(
-        'inline-flex select-none items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950',
-        'disabled:pointer-events-none disabled:opacity-60',
-        sizes[size],
-        variants[variant],
-        className,
-      )}
+      className={buttonClasses(variant, size, className)}
       disabled={disabled || loading}
       {...props}
     >

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -14,6 +14,11 @@ export function QuickAnalysisPage() {
   const [results, setResults] = useState<SequenceInspection[]>([]);
   const [error, setError] = useState('');
   const active = useRef(0);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    active.current++;
+    pending.current?.abort();
+  }, []);
   const [groqConsent, setGroqConsent] = useState(false);
   const [aiConsent, setAiConsent] = useState(false);
   const [aiExplanation, setAiExplanation] = useState('');
@@ -37,6 +42,7 @@ export function QuickAnalysisPage() {
 
   function changeInput(value: string) {
     active.current++;
+    pending.current?.abort();
     setAiLoading(false);
     setGroqConsent(false);
     setInput(value);
@@ -62,12 +68,16 @@ export function QuickAnalysisPage() {
     const input = 'Explain these derived synthetic-sequence quality metrics in plain language for research and education. Do not infer clinical meaning, disease risk, or treatment. State limitations. Metrics only; no raw sequence or record identifiers were sent. ' + JSON.stringify({ molecule, total_records: results.length, included_records: records });
     if (input.length > 1200) { setAiError('The derived metrics exceed this demo limit; analyze five or fewer records at a time.'); return; }
     const requestId = ++active.current;
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = setTimeout(() => controller.abort(), 26000);
     setAiConsent(false);
     setGroqConsent(false);
     setAiLoading(true);
     try {
       const response = await fetch('https://project-ai-gateway.minagayid.workers.dev/v1/chat/completions', {
-        method: 'POST', signal: AbortSignal.timeout(26000),
+        method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ project: 'genopedia', consent: aiConsent, groqConsent, input }),
       });
@@ -75,10 +85,17 @@ export function QuickAnalysisPage() {
       if (!response.ok) throw new Error(payload.message || payload.error || 'The AI request failed.');
       const text = payload.choices?.[0]?.message?.content;
       if (typeof text !== 'string' || !text.trim()) throw new Error('The model returned an empty response.');
+      if (payload.provider !== 'groq' && payload.provider !== 'cloudflare') throw new Error('Unknown AI provider.');
       if (active.current === requestId) setAiExplanation((payload.provider === 'groq' ? 'Groq' : 'Cloudflare') + ' · ' + text);
     } catch (cause) {
       if (active.current === requestId) setAiError(cause instanceof Error ? cause.message : 'Could not reach the AI gateway.');
-    } finally { if (active.current === requestId) setAiLoading(false); }
+    } finally {
+      clearTimeout(timer);
+      if (active.current === requestId) {
+        pending.current = null;
+        setAiLoading(false);
+      }
+    }
   }
 
   return (

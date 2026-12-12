@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Dna, FileBarChart, FlaskConical, GitCompareArrows, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { Button } from '../../components/ui/Button';
+import { buttonClasses } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { paths } from '../../routes/paths';
 
@@ -44,17 +44,13 @@ export function LandingPage() {
         </div>
         <div className="flex items-center gap-3">
           {user ? (
-            <Link to={paths.dashboard}>
-              <Button>Open workspace</Button>
-            </Link>
+            <Link to={paths.dashboard} className={buttonClasses()}>Open workspace</Link>
           ) : (
             <>
               <Link to={paths.login} className="text-sm text-slate-300 hover:text-white">
                 Sign in
               </Link>
-              <Link to={paths.register}>
-                <Button>Create account</Button>
-              </Link>
+              <Link to={paths.register} className={buttonClasses()}>Create account</Link>
             </>
           )}
         </div>
@@ -71,14 +67,8 @@ export function LandingPage() {
           Inspect records locally or save analyses in your account. Research Studio notes stay in this browser until you export them.
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
-          <Link to={user ? paths.dashboard : paths.register}>
-            <Button size="lg">Start analyzing</Button>
-          </Link>
-          <Link to={paths.login}>
-            <Button size="lg" variant="outline">
-              Sign in
-            </Button>
-          </Link>
+          <Link to={user ? paths.dashboard : paths.register} className={buttonClasses('primary', 'lg')}>Start analyzing</Link>
+          <Link to={paths.login} className={buttonClasses('outline', 'lg')}>Sign in</Link>
         </div>
         <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-500">
           <Link to="/quick" className="font-medium text-brand-300 hover:text-brand-200">Open the optional AI API demo →</Link>
