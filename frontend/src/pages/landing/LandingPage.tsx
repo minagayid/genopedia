@@ -37,26 +37,26 @@ export function LandingPage() {
   const { user } = useAuth();
   return (
     <div className="min-h-screen bg-slate-950 bg-mesh-dark text-slate-100">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py-4 sm:px-6 sm:py-6">
         <div className="flex items-center gap-2">
           <Dna className="h-7 w-7 text-brand-400" />
           <span className="text-xl font-bold text-gradient">Genopedia</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 whitespace-nowrap sm:w-auto">
           {user ? (
-            <Link to={paths.dashboard} className={buttonClasses()}>Open workspace</Link>
+            <Link to={paths.dashboard} className={buttonClasses("primary", "md", "min-h-11")}>Open workspace</Link>
           ) : (
             <>
-              <Link to={paths.login} className="text-sm text-slate-300 hover:text-white">
+              <Link to={paths.login} className="inline-flex min-h-11 items-center text-sm text-slate-300 hover:text-white">
                 Sign in
               </Link>
-              <Link to={paths.register} className={buttonClasses()}>Create account</Link>
+              <Link to={paths.register} className={buttonClasses("primary", "md", "min-h-11")}>Create account</Link>
             </>
           )}
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-16 text-center">
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-8 text-center sm:pt-16">
         <p className="mx-auto mb-4 inline-block rounded-full border border-brand-500/30 bg-brand-500/10 px-4 py-1 text-xs font-medium text-brand-300">
           Research use only — not for clinical or diagnostic use
         </p>
@@ -66,7 +66,7 @@ export function LandingPage() {
         <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-400">
           Inspect records locally or save analyses in your account. Research Studio notes stay in this browser until you export them.
         </p>
-        <div className="mt-10 flex items-center justify-center gap-4">
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
           <Link to={user ? paths.dashboard : paths.register} className={buttonClasses('primary', 'lg')}>Start analyzing</Link>
           <Link to={paths.login} className={buttonClasses('outline', 'lg')}>Sign in</Link>
         </div>
