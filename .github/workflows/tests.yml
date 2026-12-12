@@ -54,3 +54,19 @@ jobs:
           "$RUNNER_TEMP/genopedia-venv/bin/genopedia" reference validate
           test -s smoke-report.html
           test -s smoke-report.json
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/*.test.mjs
+      - run: npm run build
