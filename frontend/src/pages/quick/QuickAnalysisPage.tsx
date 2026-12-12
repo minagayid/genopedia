@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -13,6 +13,8 @@ export function QuickAnalysisPage() {
   const [molecule, setMolecule] = useState<'DNA' | 'RNA'>('DNA');
   const [results, setResults] = useState<SequenceInspection[]>([]);
   const [error, setError] = useState('');
+  const active = useRef(0);
+  const [groqConsent, setGroqConsent] = useState(false);
   const [aiConsent, setAiConsent] = useState(false);
   const [aiExplanation, setAiExplanation] = useState('');
   const [aiError, setAiError] = useState('');
@@ -20,6 +22,7 @@ export function QuickAnalysisPage() {
 
   function analyze(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    changeInput(input);
     try {
       setResults(inspectSequences(input, molecule));
       setError('');
@@ -33,6 +36,9 @@ export function QuickAnalysisPage() {
   }
 
   function changeInput(value: string) {
+    active.current++;
+    setAiLoading(false);
+    setGroqConsent(false);
     setInput(value);
     setResults([]);
     setError('');
@@ -55,21 +61,24 @@ export function QuickAnalysisPage() {
     }));
     const input = 'Explain these derived synthetic-sequence quality metrics in plain language for research and education. Do not infer clinical meaning, disease risk, or treatment. State limitations. Metrics only; no raw sequence or record identifiers were sent. ' + JSON.stringify({ molecule, total_records: results.length, included_records: records });
     if (input.length > 1200) { setAiError('The derived metrics exceed this demo limit; analyze five or fewer records at a time.'); return; }
+    const requestId = ++active.current;
+    setAiConsent(false);
+    setGroqConsent(false);
     setAiLoading(true);
     try {
       const response = await fetch('https://project-ai-gateway.minagayid.workers.dev/v1/chat/completions', {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(26000),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project: 'genopedia', consent: true, input }),
+        body: JSON.stringify({ project: 'genopedia', consent: aiConsent, groqConsent, input }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || payload.error || 'The AI request failed.');
       const text = payload.choices?.[0]?.message?.content;
       if (typeof text !== 'string' || !text.trim()) throw new Error('The model returned an empty response.');
-      setAiExplanation(text);
+      if (active.current === requestId) setAiExplanation((payload.provider === 'groq' ? 'Groq' : 'Cloudflare') + ' · ' + text);
     } catch (cause) {
-      setAiError(cause instanceof Error ? cause.message : 'Could not reach the AI gateway.');
-    } finally { setAiLoading(false); }
+      if (active.current === requestId) setAiError(cause instanceof Error ? cause.message : 'Could not reach the AI gateway.');
+    } finally { if (active.current === requestId) setAiLoading(false); }
   }
 
   return (
@@ -84,7 +93,7 @@ export function QuickAnalysisPage() {
         <Card variant="glass">
           <form onSubmit={analyze} className="space-y-4">
             <label htmlFor="molecule" className="block text-sm font-medium text-slate-300">Molecule</label>
-            <select id="molecule" value={molecule} onChange={event => { setMolecule(event.target.value as 'DNA' | 'RNA'); setResults([]); setError(''); }} className="rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-100">
+            <select id="molecule" value={molecule} onChange={event => { setMolecule(event.target.value as 'DNA' | 'RNA'); changeInput(input); }} className="rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-100">
               <option value="DNA">DNA</option><option value="RNA">RNA</option>
             </select>
             <label htmlFor="sequence" className="block text-sm font-medium text-slate-300">Sequence or FASTA</label>
@@ -117,7 +126,8 @@ export function QuickAnalysisPage() {
           <Card variant="glass">
             <h2 className="text-xl font-semibold">Optional AI explanation of metrics</h2>
             <p className="mt-2 text-sm text-slate-300">Only the molecule type and up to five derived metric summaries are sent. Raw sequences, FASTA headers, and identifiers are not sent. This is not the trained-model feature. Input limit: 1,200 characters. Free demo limit: 8 per app per UTC day, 12 across the three apps, and 3 per IP per minute.</p>
-            <label className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" checked={aiConsent} onChange={event => setAiConsent(event.target.checked)} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
+            <label className="mt-4 flex items-start gap-2 text-sm leading-6 text-slate-300"><input type="checkbox" disabled={aiLoading} checked={aiConsent} onChange={event => { setAiConsent(event.target.checked); setGroqConsent(false); }} className="mt-1" /> I agree to send these derived metrics to Cloudflare Workers AI for this request.</label>
+            <label className="mt-2 flex gap-2 text-sm"><input type="checkbox" disabled={!aiConsent || aiLoading} checked={groqConsent} onChange={event => setGroqConsent(event.target.checked)} /> Optional: allow Groq to receive these same derived metrics once if Cloudflare inference fails and backup is enabled.</label>
             <Button type="button" onClick={explainMetrics} disabled={!aiConsent || aiLoading}>{aiLoading ? 'Generating…' : 'Explain derived metrics'}</Button>
             {aiError && <p className="mt-3 text-sm text-red-400" role="alert">{aiError}</p>}
             {aiExplanation && <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-200" aria-live="polite"><strong>Model explanation · research/education only</strong>{'\n'}{aiExplanation}</div>}
