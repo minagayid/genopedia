@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind utilities;
+@layer base {
+  body { @apply bg-slate-950; font-family: ui-sans-serif, system-ui, sans-serif; }
+  :focus-visible { outline: 2px solid #6ee7b7; outline-offset: 2px; }
+}
