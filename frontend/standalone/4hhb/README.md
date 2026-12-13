@@ -14,3 +14,5 @@ GENOPEDIA_TEST_BROWSER=/path/to/chromium python standalone/4hhb/browser_test.py 
 ```
 
 Only `dist-4hhb/` is intended for a **separate** Cloudflare Pages project. Do not publish full app `dist/`, reuse any production alias, or add API bindings. `build.mjs` rejects non-allowlisted full-app modules, provider references and extra outputs; it lists exact file hashes. `_headers` applies same-origin-only runtime resources. See `wasm/README.md` for recompiling the 590-byte Rust helper. Retain the reviewed Git SHA and deployment ID in release evidence; file hashes alone do not prove branch linkage.
+
+Cloudflare release target: `genopedia-structure-atlas`, production branch `master`, root directory `frontend` and output `dist-4hhb`. Production builds run the WASM projection tests before publishing. Git integrations are considered working only after Cloudflare's canonical deployment identifies the matching GitHub commit.
