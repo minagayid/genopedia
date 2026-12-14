@@ -4,11 +4,11 @@ import { FourHHBStructureViewer } from '../../src/components/references/CuratedS
 import { COPY, LANGUAGES, normalizeLocale, tag, type Locale } from './locales';
 import './viewer.css';
 
-const CHAINS = { alpha: ['A', 'C'], beta: ['B', 'D'] };
+const CHAINS = { all: ['A', 'B', 'C', 'D'], alpha: ['A', 'C'], beta: ['B', 'D'] };
 const localeFromUrl = () => normalizeLocale(new URL(location.href).searchParams.get('lang'));
 
 function ResearchViewer() {
-  const [subunit, setSubunit] = useState<'alpha' | 'beta'>('alpha');
+  const [subunit, setSubunit] = useState<keyof typeof CHAINS>('all');
   const [locale, setLocale] = useState(localeFromUrl);
   const { page, viewer } = COPY[locale];
   useEffect(() => {
@@ -40,14 +40,18 @@ function ResearchViewer() {
       <p className="mt-4 text-sm font-semibold text-brand-300">{page.eyebrow}</p>
       <h1 className="mt-2 text-3xl font-bold">{page.title}</h1>
       <p className="mb-5 mt-3 text-sm text-slate-300">{page.intro}</p>
-      <label className="flex flex-wrap items-center gap-3 text-sm" htmlFor="subunit">{page.isolate}
+      <label className="flex flex-wrap items-center gap-3 text-sm" htmlFor="subunit">{page.chainView}
         <select id="subunit" className="rounded border border-slate-500 bg-slate-900 px-2 py-1"
-          value={subunit} onChange={e => setSubunit(e.currentTarget.value === 'beta' ? 'beta' : 'alpha')}>
+          value={subunit} onChange={e => {
+            const next = e.currentTarget.value;
+            setSubunit(next === 'alpha' || next === 'beta' ? next : 'all');
+          }}>
+          <option value="all">{page.all}</option>
           <option value="alpha">{page.alpha}</option>
           <option value="beta">{page.beta}</option>
         </select>
       </label>
-      <FourHHBStructureViewer selectedChains={CHAINS[subunit]} copy={viewer} locale={tag(locale)} />
+      <FourHHBStructureViewer displayedChains={CHAINS[subunit]} copy={viewer} locale={tag(locale)} headingLevel={2} />
       <p className="mt-4">
         <a className="inline-block rounded border border-slate-500 px-3 py-2 text-sm text-brand-300 underline underline-offset-4"
           href={`https://atlasworkbench.pages.dev/install/genopedia/?lang=${locale}`}>

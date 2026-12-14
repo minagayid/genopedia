@@ -6,7 +6,7 @@ const en = {
   eyebrow: 'GenoPedia · Research reference',
   title: 'Human hemoglobin 4HHB',
   intro: 'Explore an archived human structure measured by X-ray diffraction. The simplified backbone view is for research and education; it is not a prediction or a diagnostic tool.',
-  isolate: 'Subunit to isolate',
+  chainView: 'Chain view', all: 'All chains (A, B, C and D)',
   alpha: 'Alpha (chains A and C)',
   beta: 'Beta (chains B and D)',
   privacy: 'This page uses only bundled 4HHB data and local graphics. It does not upload data or contact an AI service. Source links open the public archive or publication.',
@@ -28,7 +28,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: 'اللغة', install: 'تثبيت أو تنزيل', eyebrow: 'GenoPedia · مرجع بحثي', title: 'الهيموغلوبين البشري 4HHB',
       intro: 'استكشف بنية بشرية مؤرشفة قِيست بحيود الأشعة السينية. يعرض المجسّم العمود الفقري للبروتين بشكل مبسّط لأغراض البحث والتعليم، وليس تنبؤًا ولا أداة تشخيصية.',
-      isolate: 'الوحدة الفرعية المراد عزلها', alpha: 'ألفا (السلسلتان A وC)', beta: 'بيتا (السلسلتان B وD)',
+      chainView: 'السلاسل المعروضة', all: 'كل السلاسل (A وB وC وD)', alpha: 'ألفا (السلسلتان A وC)', beta: 'بيتا (السلسلتان B وD)',
       privacy: 'تستخدم هذه الصفحة بيانات 4HHB المضمّنة ورسومات تُعرض محليًا فقط. لا ترفع بيانات ولا تتصل بخدمة ذكاء اصطناعي. تفتح روابط المصادر الأرشيف العام أو الدراسة المنشورة.',
     },
     viewer: {
@@ -43,7 +43,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: 'Langue', install: 'Installer ou télécharger', eyebrow: 'GenoPedia · Référence pour la recherche', title: 'Hémoglobine humaine 4HHB',
       intro: 'Explorez une structure humaine archivée, mesurée par diffraction des rayons X. Cette vue simplifiée du squelette sert à la recherche et à l’enseignement : ce n’est ni une prédiction ni un outil de diagnostic.',
-      isolate: 'Sous-unité à isoler', alpha: 'Alpha (chaînes A et C)', beta: 'Bêta (chaînes B et D)',
+      chainView: 'Chaînes à afficher', all: 'Toutes les chaînes (A, B, C et D)', alpha: 'Alpha (chaînes A et C)', beta: 'Bêta (chaînes B et D)',
       privacy: 'Cette page utilise uniquement les données 4HHB intégrées et des graphiques locaux. Elle ne transmet aucune donnée et ne contacte aucun service d’IA. Les liens ouvrent l’archive publique ou la publication.',
     },
     viewer: {
@@ -58,7 +58,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: 'Idioma', install: 'Instalar o descargar', eyebrow: 'GenoPedia · Referencia de investigación', title: 'Hemoglobina humana 4HHB',
       intro: 'Explora una estructura humana archivada, medida mediante difracción de rayos X. La vista simplificada del esqueleto proteico sirve para investigación y enseñanza; no es una predicción ni una herramienta de diagnóstico.',
-      isolate: 'Subunidad que se desea aislar', alpha: 'Alfa (cadenas A y C)', beta: 'Beta (cadenas B y D)',
+      chainView: 'Cadenas que se muestran', all: 'Todas las cadenas (A, B, C y D)', alpha: 'Alfa (cadenas A y C)', beta: 'Beta (cadenas B y D)',
       privacy: 'Esta página solo usa los datos 4HHB incluidos y gráficos locales. No sube datos ni contacta con un servicio de IA. Los enlaces a las fuentes abren el repositorio público o la publicación.',
     },
     viewer: {
@@ -73,7 +73,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: 'Sprache', install: 'Installieren oder herunterladen', eyebrow: 'GenoPedia · Forschungsreferenz', title: 'Menschliches Hämoglobin 4HHB',
       intro: 'Erkunden Sie eine archivierte menschliche Proteinstruktur, die mithilfe von Röntgenbeugung bestimmt wurde. Die vereinfachte Darstellung des Proteinrückgrats dient der Forschung und Lehre. Sie ist weder eine Vorhersage noch ein Diagnosewerkzeug.',
-      isolate: 'Einzeln anzuzeigende Untereinheit', alpha: 'Alpha (Ketten A und C)', beta: 'Beta (Ketten B und D)',
+      chainView: 'Angezeigte Ketten', all: 'Alle Ketten (A, B, C und D)', alpha: 'Alpha (Ketten A und C)', beta: 'Beta (Ketten B und D)',
       privacy: 'Diese Seite verwendet ausschließlich die mitgelieferten 4HHB-Daten und lokal erzeugte Grafiken. Sie lädt keine Daten hoch und kontaktiert keinen KI-Dienst. Die Quellenlinks führen zum öffentlichen Archiv oder zur Fachpublikation.',
     },
     viewer: {
@@ -88,7 +88,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: 'Язык', install: 'Установить или скачать', eyebrow: 'GenoPedia · Справочник для исследований', title: 'Гемоглобин человека 4HHB',
       intro: 'Изучите архивную структуру белка человека, полученную методом рентгеновской дифракции. Упрощённое изображение белкового остова предназначено для исследований и обучения, а не для предсказания структуры или диагностики.',
-      isolate: 'Субъединица для отдельного просмотра', alpha: 'Альфа (цепи A и C)', beta: 'Бета (цепи B и D)',
+      chainView: 'Отображаемые цепи', all: 'Все цепи (A, B, C и D)', alpha: 'Альфа (цепи A и C)', beta: 'Бета (цепи B и D)',
       privacy: 'Страница использует только встроенные данные 4HHB и локальную графику. Она не отправляет данные и не обращается к сервисам ИИ. Ссылки ведут к открытому архиву или публикации.',
     },
     viewer: {
@@ -103,7 +103,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: 'भाषा', install: 'इंस्टॉल या डाउनलोड करें', eyebrow: 'GenoPedia · शोध संदर्भ', title: 'मानव हीमोग्लोबिन 4HHB',
       intro: 'एक्स-रे विवर्तन से मापी गई और अभिलेख में रखी गई मानव प्रोटीन संरचना देखें। प्रोटीन के मुख्य ढाँचे का यह सरल चित्र शोध और शिक्षा के लिए है। यह कोई पूर्वानुमान या निदान उपकरण नहीं है।',
-      isolate: 'अलग से देखने के लिए उपइकाई', alpha: 'अल्फ़ा (शृंखलाएँ A और C)', beta: 'बीटा (शृंखलाएँ B और D)',
+      chainView: 'दिखाई जाने वाली शृंखलाएँ', all: 'सभी शृंखलाएँ (A, B, C और D)', alpha: 'अल्फ़ा (शृंखलाएँ A और C)', beta: 'बीटा (शृंखलाएँ B और D)',
       privacy: 'यह पेज केवल शामिल 4HHB डेटा और स्थानीय ग्राफ़िक्स का इस्तेमाल करता है। यह कोई डेटा अपलोड नहीं करता और किसी AI सेवा से कनेक्ट नहीं होता। स्रोत के लिंक सार्वजनिक अभिलेख या शोधपत्र खोलते हैं।',
     },
     viewer: {
@@ -118,7 +118,7 @@ export const COPY: Record<Locale, Copy> = {
     page: {
       language: '语言', install: '安装或下载', eyebrow: 'GenoPedia · 研究参考', title: '人血红蛋白 4HHB',
       intro: '查看通过 X 射线衍射测定并存档的人类蛋白质结构。简化的主链视图仅供研究与教学使用，不是预测结果，也不是诊断工具。',
-      isolate: '选择要单独显示的亚基', alpha: 'α 亚基（A 链和 C 链）', beta: 'β 亚基（B 链和 D 链）',
+      chainView: '显示范围', all: '所有链（A、B、C 和 D）', alpha: 'α 亚基（A 链和 C 链）', beta: 'β 亚基（B 链和 D 链）',
       privacy: '本页仅使用随附的 4HHB 数据和本地绘图，不上传数据，不调用人工智能服务。来源链接可打开公开档案或原论文。',
     },
     viewer: {

@@ -16,6 +16,7 @@ const COLORS: Record<string, string> = { A: '#67e8f9', B: '#f9a8d4', C: '#22c55e
 const CHAIN_LABELS: Record<string, string> = { A: 'text-cyan-300', B: 'text-pink-300', C: 'text-green-400', D: 'text-amber-400' };
 const LINK = 'text-brand-300 underline underline-offset-4';
 const START = { yaw: 26, pitch: -22 };
+const ALL_CHAINS = ['A', 'B', 'C', 'D'] as const;
 
 export const FOUR_HHB_EN = {
   heading: 'Rotate the human hemoglobin backbone',
@@ -78,7 +79,13 @@ function Backbone({ label, segments }: { label: string; segments: Line[] }) {
   </svg>;
 }
 
-export function FourHHBStructureViewer({ selectedChains, extraContent, copy = FOUR_HHB_EN, locale = 'en' }: { selectedChains: readonly string[]; extraContent?: ReactNode; copy?: FourHHBCopy; locale?: string }) {
+type ChainSelection =
+  | { selectedChains: readonly string[]; displayedChains?: never }
+  | { displayedChains: readonly string[]; selectedChains?: never };
+
+export function FourHHBStructureViewer({
+  selectedChains, displayedChains, extraContent, copy = FOUR_HHB_EN, locale = 'en', headingLevel = 3,
+}: ChainSelection & { extraContent?: ReactNode; copy?: FourHHBCopy; locale?: string; headingLevel?: 2 | 3 }) {
   const [yaw, setYaw] = useState(START.yaw);
   const [pitch, setPitch] = useState(START.pitch);
   const [isolate, setIsolate] = useState(false);
@@ -91,25 +98,42 @@ export function FourHHBStructureViewer({ selectedChains, extraContent, copy = FO
     });
     return () => abort.abort();
   }, []);
-  const experimentalChains = isolate ? selectedChains : ['A', 'B', 'C', 'D'];
-  const view = useMemo(() => project(EXPERIMENT, isolate ? selectedChains : ['A', 'B', 'C', 'D'], yaw, pitch, wasmProject ?? projectDisplayJs),
-    [selectedChains, isolate, yaw, pitch, wasmProject]);
+  const experimentalChains = displayedChains ?? (isolate && selectedChains ? selectedChains : ALL_CHAINS);
+  const view = useMemo(() => project(EXPERIMENT, experimentalChains, yaw, pitch, wasmProject ?? projectDisplayJs),
+    [experimentalChains, yaw, pitch, wasmProject]);
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const [spokenDegrees, visibleDegrees] = useMemo(() => [
+    new Intl.NumberFormat(locale, { style: 'unit', unit: 'degree', unitDisplay: 'long' }),
+    new Intl.NumberFormat(locale, { style: 'unit', unit: 'degree', unitDisplay: 'narrow' }),
+  ], [locale]);
   return <section data-projection-backend={wasmProject ? 'wasm' : 'js'} aria-labelledby="backbone-preview-title" className="mt-5 rounded-xl border border-slate-700 bg-slate-900/40 p-4">
-    <h3 id="backbone-preview-title" className="font-semibold">{copy.heading}</h3>
+    <Heading id="backbone-preview-title" className="font-semibold">{copy.heading}</Heading>
     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-      <label className="flex items-center gap-2">{copy.yaw}
-        <input type="range" min={-180} max={180} step={1} value={yaw} onChange={e => setYaw(e.currentTarget.valueAsNumber)} />
+      <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+        <span>{copy.yaw}</span>
+        <span className="inline-flex items-center gap-2">
+          <input type="range" min={-180} max={180} step={1} value={yaw}
+            aria-valuetext={spokenDegrees.format(yaw)} onChange={e => setYaw(e.currentTarget.valueAsNumber)} />
+          <span aria-hidden="true" className="tabular-nums"><bdi>{visibleDegrees.format(yaw)}</bdi></span>
+        </span>
       </label>
-      <label className="flex items-center gap-2">{copy.pitch}
-        <input type="range" min={-90} max={90} step={1} value={pitch} onChange={e => setPitch(e.currentTarget.valueAsNumber)} />
+      <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+        <span>{copy.pitch}</span>
+        <span className="inline-flex items-center gap-2">
+          <input type="range" min={-90} max={90} step={1} value={pitch}
+            aria-valuetext={spokenDegrees.format(pitch)} onChange={e => setPitch(e.currentTarget.valueAsNumber)} />
+          <span aria-hidden="true" className="tabular-nums"><bdi>{visibleDegrees.format(pitch)}</bdi></span>
+        </span>
       </label>
       <button type="button" className="rounded border border-slate-500 px-2 py-1" onClick={() => {
         setYaw(START.yaw); setPitch(START.pitch);
       }}>{copy.reset}</button>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={isolate} onChange={e => setIsolate(e.currentTarget.checked)} />
-        {copy.isolate}
-      </label>
+      {displayedChains === undefined && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={isolate} onChange={e => setIsolate(e.currentTarget.checked)} />
+          {copy.isolate}
+        </label>
+      )}
     </div>
     <div className={extraContent ? "mt-3 grid gap-4 md:grid-cols-2" : "mt-3"}>
       <figure>

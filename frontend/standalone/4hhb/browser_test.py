@@ -71,25 +71,40 @@ class StaticHemoglobinBrowser(unittest.TestCase):
             yaw.focus()
             page.keyboard.press('End')
             expect(yaw).to_have_value('180')
-            coords = trace.locator('line').evaluate_all(
-                "(nodes) => nodes.map(n=>['x1','y1','x2','y2'].map(k=>Number(n.getAttribute(k))))")
-            page.get_by_role('combobox', name='Subunit to isolate').select_option('beta')
-            page.get_by_role('checkbox', name='Only the selected subunit in 4HHB').check()
+            def coordinates():
+                return trace.locator('line').evaluate_all(
+                    "(nodes) => nodes.map(n=>['x1','y1','x2','y2'].map(k=>Number(n.getAttribute(k))))")
+            all_coords = coordinates()
+            expect(page.get_by_role('slider', name='Yaw')).to_have_attribute('aria-valuetext', '180 degrees')
+            expect(page.get_by_role('heading', name='Rotate the human hemoglobin backbone', level=2)).to_be_visible()
+            selector = page.get_by_role('combobox', name='Chain view')
+            expect(selector).to_have_value('all')
+            expect(trace.locator('line')).to_have_count(570)
+            selector.select_option('beta')
+            expect(trace.locator('line')).to_have_count(290)
             expect(page.get_by_text('Chain B · beta')).to_be_visible()
             expect(page.get_by_text('Chain A · alpha')).to_have_count(0)
+            beta_coords = coordinates()
+            selector.select_option('alpha')
+            expect(trace.locator('line')).to_have_count(280)
+            expect(page.get_by_text('Chain B · beta')).to_have_count(0)
+            alpha_coords = coordinates()
+            selector.select_option('all')
+            expect(trace.locator('line')).to_have_count(570)
             self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.assertEqual(offsite, [])
             self.assertEqual(errors, [])
             self.assertIn('/wasm/hemoglobin-viewer.wasm', requests)
             self.assertTrue(all(p == '/' or p.startswith('/assets/') or p == '/wasm/hemoglobin-viewer.wasm' for p in requests))
-            return coords
+            return [all_coords, alpha_coords, beta_coords]
 
     def test_only_local_assets_with_csp_wasm_and_js_fallback(self):
         wasm = self.render(fallback=False, width=1440)
         fallback = self.render(fallback=True, width=390)
-        for actual, alternate in zip(wasm, fallback, strict=True):
-            for a, b in zip(actual, alternate, strict=True):
-                self.assertAlmostEqual(a, b, places=10)
+        for wasm_chain, fallback_chain in zip(wasm, fallback, strict=True):
+            for actual, alternate in zip(wasm_chain, fallback_chain, strict=True):
+                for a, b in zip(actual, alternate, strict=True):
+                    self.assertAlmostEqual(a, b, places=10)
 
     def test_localized_viewer_controls_links_and_state(self):
         samples = {
@@ -102,7 +117,7 @@ class StaticHemoglobinBrowser(unittest.TestCase):
             'hi': ('मानव हीमोग्लोबिन 4HHB', 'क्षैतिज घुमाव', 'घुमाव रीसेट करें', 'RCSB PDB प्रविष्टि'),
             'zh-hans': ('人血红蛋白 4HHB', '水平旋转', '重置旋转', 'RCSB PDB 条目'),
         }
-        for width in [390, 1440]:
+        for width in [320, 390, 1440]:
             with self.subTest(width=width), self.browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
                 page = ctx.new_page()
                 offsite, errors = [], []
@@ -118,8 +133,10 @@ class StaticHemoglobinBrowser(unittest.TestCase):
                 expect(page.get_by_text('Röntgenbeugung, 1,74 Å', exact=False)).to_be_visible()
                 expect(page.get_by_role('link', name='Installieren oder herunterladen')).to_have_attribute(
                     'href', 'https://atlasworkbench.pages.dev/install/genopedia/?lang=de')
+                expect(page.locator('#subunit')).to_have_value('all')
+                expect(page.get_by_role('slider', name=samples['de'][1])).to_have_attribute('aria-valuetext', '26 Grad')
                 page.locator('#subunit').select_option('beta')
-                page.get_by_role('checkbox').check()
+                expect(page.get_by_role('checkbox')).to_have_count(0)
                 page.get_by_role('slider', name=samples['de'][1]).focus()
                 page.keyboard.press('End')
                 for key, (title, yaw, reset, source) in samples.items():
@@ -130,10 +147,9 @@ class StaticHemoglobinBrowser(unittest.TestCase):
                         expect(page.get_by_role('heading', name=title)).to_be_visible()
                         expect(page.get_by_role('slider', name=yaw)).to_have_value('180')
                         expect(page.get_by_role('button', name=reset)).to_be_visible()
-                        expect(page.get_by_role('checkbox')).to_be_checked()
                         expect(page.locator('#subunit')).to_have_value('beta')
-                        self.assertGreater(page.get_by_role('img').locator('line').count(), 250)
-                        self.assertLess(page.get_by_role('img').locator('line').count(), 300)
+                        expect(page.get_by_role('img').locator('line')).to_have_count(290)
+                        expect(page.get_by_role('heading', level=2)).to_be_visible()
                         expect(page.get_by_role('link', name=source)).to_have_attribute('href', 'https://www.rcsb.org/structure/4HHB')
                         expect(page.get_by_role('link', name='Fermi et al. (1984)')).to_have_attribute('href', 'https://doi.org/10.1016/0022-2836(84)90472-8')
                         expect(page.locator('a[href^="https://atlasworkbench.pages.dev/install/genopedia/"]')).to_have_attribute(
@@ -142,6 +158,7 @@ class StaticHemoglobinBrowser(unittest.TestCase):
                 expect(page.locator('[data-projection-backend]')).to_have_attribute('data-projection-backend', 'wasm')
                 page.get_by_role('button', name=samples['zh-hans'][2]).click()
                 expect(page.get_by_role('slider', name=samples['zh-hans'][1])).to_have_value('26')
+                expect(page.get_by_role('slider', name=samples['zh-hans'][1])).to_have_attribute('aria-valuetext', '26度')
                 self.assertEqual(urlsplit(page.url).query, 'lang=zh-hans')
                 page.reload()
                 expect(page.get_by_role('heading', name=samples['zh-hans'][0])).to_be_visible()
