@@ -97,6 +97,7 @@ class StaticHemoglobinBrowser(unittest.TestCase):
             'ar': ('الهيموغلوبين البشري 4HHB', 'دوران أفقي', 'إعادة ضبط الدوران', 'سجل RCSB PDB'),
             'fr': ('Hémoglobine humaine 4HHB', 'Rotation horizontale', 'Réinitialiser la rotation', 'Fiche RCSB PDB'),
             'es': ('Hemoglobina humana 4HHB', 'Giro horizontal', 'Restablecer el giro', 'Ficha de RCSB PDB'),
+            'de': ('Menschliches Hämoglobin 4HHB', 'Horizontale Drehung', 'Drehung zurücksetzen', 'Eintrag in der RCSB PDB'),
             'ru': ('Гемоглобин человека 4HHB', 'Горизонтальный поворот', 'Сбросить поворот', 'Запись RCSB PDB'),
             'hi': ('मानव हीमोग्लोबिन 4HHB', 'क्षैतिज घुमाव', 'घुमाव रीसेट करें', 'RCSB PDB प्रविष्टि'),
             'zh-hans': ('人血红蛋白 4HHB', '水平旋转', '重置旋转', 'RCSB PDB 条目'),
@@ -112,11 +113,14 @@ class StaticHemoglobinBrowser(unittest.TestCase):
                     return route.continue_()
                 page.route('**/*', enforce_local)
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(self.base + '/?lang=es')
-                expect(page.get_by_role('heading', name=samples['es'][0])).to_be_visible()
+                page.goto(self.base + '/?lang=de')
+                expect(page.get_by_role('heading', name=samples['de'][0])).to_be_visible()
+                expect(page.get_by_text('Röntgenbeugung, 1,74 Å', exact=False)).to_be_visible()
+                expect(page.get_by_role('link', name='Installieren oder herunterladen')).to_have_attribute(
+                    'href', 'https://atlasworkbench.pages.dev/install/genopedia/?lang=de')
                 page.locator('#subunit').select_option('beta')
                 page.get_by_role('checkbox').check()
-                page.get_by_role('slider', name=samples['es'][1]).focus()
+                page.get_by_role('slider', name=samples['de'][1]).focus()
                 page.keyboard.press('End')
                 for key, (title, yaw, reset, source) in samples.items():
                     with self.subTest(locale=key):
@@ -132,6 +136,8 @@ class StaticHemoglobinBrowser(unittest.TestCase):
                         self.assertLess(page.get_by_role('img').locator('line').count(), 300)
                         expect(page.get_by_role('link', name=source)).to_have_attribute('href', 'https://www.rcsb.org/structure/4HHB')
                         expect(page.get_by_role('link', name='Fermi et al. (1984)')).to_have_attribute('href', 'https://doi.org/10.1016/0022-2836(84)90472-8')
+                        expect(page.locator('a[href^="https://atlasworkbench.pages.dev/install/genopedia/"]')).to_have_attribute(
+                            'href', 'https://atlasworkbench.pages.dev/install/genopedia/?lang=' + key)
                         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                 expect(page.locator('[data-projection-backend]')).to_have_attribute('data-projection-backend', 'wasm')
                 page.get_by_role('button', name=samples['zh-hans'][2]).click()

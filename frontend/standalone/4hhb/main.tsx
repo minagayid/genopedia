@@ -48,6 +48,12 @@ function ResearchViewer() {
         </select>
       </label>
       <FourHHBStructureViewer selectedChains={CHAINS[subunit]} copy={viewer} locale={tag(locale)} />
+      <p className="mt-4">
+        <a className="inline-block rounded border border-slate-500 px-3 py-2 text-sm text-brand-300 underline underline-offset-4"
+          href={`https://atlasworkbench.pages.dev/install/genopedia/?lang=${locale}`}>
+          {page.install}
+        </a>
+      </p>
       <p className="mt-4 text-sm text-slate-400">{page.privacy}</p>
     </main>
   );
