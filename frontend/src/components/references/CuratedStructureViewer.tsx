@@ -17,6 +17,26 @@ const CHAIN_LABELS: Record<string, string> = { A: 'text-cyan-300', B: 'text-pink
 const LINK = 'text-brand-300 underline underline-offset-4';
 const START = { yaw: 26, pitch: -22 };
 
+export const FOUR_HHB_EN = {
+  heading: 'Rotate the human hemoglobin backbone',
+  yaw: 'Yaw',
+  pitch: 'Pitch',
+  reset: 'Reset rotation',
+  isolate: 'Only the selected subunit in 4HHB',
+  image: 'Experimental 4HHB backbone',
+  experimental: 'Experimental',
+  revision: 'revision',
+  method: 'X-ray diffraction',
+  chains: 'Displayed experimental chains',
+  chain: 'Chain',
+  alpha: 'alpha',
+  beta: 'beta',
+  source: 'RCSB PDB entry',
+  notice: 'Display-only experimental alpha-carbon trace. It omits ligands and side chains and shows no newly predicted structure or structural alignment. The bundled 4HHB view works without WebGL or live provider queries.',
+};
+
+export type FourHHBCopy = typeof FOUR_HHB_EN;
+
 function project(structure: Structure, selected: readonly string[], yaw: number, pitch: number, projectDisplay: DisplayProjection): Line[] {
   const active = Object.entries(structure.chains).filter(([id]) => selected.includes(id));
   const raw = active.flatMap(([, points]) => points as Point[]);
@@ -58,7 +78,7 @@ function Backbone({ label, segments }: { label: string; segments: Line[] }) {
   </svg>;
 }
 
-export function FourHHBStructureViewer({ selectedChains, extraContent }: { selectedChains: readonly string[]; extraContent?: ReactNode }) {
+export function FourHHBStructureViewer({ selectedChains, extraContent, copy = FOUR_HHB_EN, locale = 'en' }: { selectedChains: readonly string[]; extraContent?: ReactNode; copy?: FourHHBCopy; locale?: string }) {
   const [yaw, setYaw] = useState(START.yaw);
   const [pitch, setPitch] = useState(START.pitch);
   const [isolate, setIsolate] = useState(false);
@@ -75,36 +95,36 @@ export function FourHHBStructureViewer({ selectedChains, extraContent }: { selec
   const view = useMemo(() => project(EXPERIMENT, isolate ? selectedChains : ['A', 'B', 'C', 'D'], yaw, pitch, wasmProject ?? projectDisplayJs),
     [selectedChains, isolate, yaw, pitch, wasmProject]);
   return <section data-projection-backend={wasmProject ? 'wasm' : 'js'} aria-labelledby="backbone-preview-title" className="mt-5 rounded-xl border border-slate-700 bg-slate-900/40 p-4">
-    <h3 id="backbone-preview-title" className="font-semibold">Rotate the human hemoglobin backbone</h3>
+    <h3 id="backbone-preview-title" className="font-semibold">{copy.heading}</h3>
     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-      <label className="flex items-center gap-2">Yaw
+      <label className="flex items-center gap-2">{copy.yaw}
         <input type="range" min={-180} max={180} step={1} value={yaw} onChange={e => setYaw(e.currentTarget.valueAsNumber)} />
       </label>
-      <label className="flex items-center gap-2">Pitch
+      <label className="flex items-center gap-2">{copy.pitch}
         <input type="range" min={-90} max={90} step={1} value={pitch} onChange={e => setPitch(e.currentTarget.valueAsNumber)} />
       </label>
       <button type="button" className="rounded border border-slate-500 px-2 py-1" onClick={() => {
         setYaw(START.yaw); setPitch(START.pitch);
-      }}>Reset rotation</button>
+      }}>{copy.reset}</button>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={isolate} onChange={e => setIsolate(e.currentTarget.checked)} />
-        Only the selected subunit in 4HHB
+        {copy.isolate}
       </label>
     </div>
     <div className={extraContent ? "mt-3 grid gap-4 md:grid-cols-2" : "mt-3"}>
       <figure>
-        <Backbone label="Experimental 4HHB backbone" segments={view} />
+        <Backbone label={copy.image} segments={view} />
         <figcaption className="mt-2 space-y-1 text-sm text-slate-300">
-          <p><span className="font-semibold">Experimental</span> · 4HHB · revision {EXPERIMENT.version} · X-ray diffraction, 1.74 Å</p>
-          <ul aria-label="Displayed experimental chains" className="flex flex-wrap gap-3">
-            {experimentalChains.map(id => <li key={id} className={CHAIN_LABELS[id]}>Chain {id} · {id === 'A' || id === 'C' ? 'alpha' : 'beta'}</li>)}
+          <p><span className="font-semibold">{copy.experimental}</span> · <bdi>4HHB</bdi> · {copy.revision} <bdi>{EXPERIMENT.version}</bdi> · {copy.method}, <bdi>{new Intl.NumberFormat(locale).format(1.74)} Å</bdi></p>
+          <ul aria-label={copy.chains} className="flex flex-wrap gap-3">
+            {experimentalChains.map(id => <li key={id} className={CHAIN_LABELS[id]}>{copy.chain} {id} · {id === 'A' || id === 'C' ? copy.alpha : copy.beta}</li>)}
           </ul>
-          <p><a className={LINK} href={EXPERIMENT.url} target="_blank" rel="noreferrer">RCSB PDB entry</a> · <a className={LINK} href="https://doi.org/10.1016/0022-2836(84)90472-8" target="_blank" rel="noreferrer">Fermi et al. (1984)</a> · {EXPERIMENT.license}</p>
+          <p><a className={LINK} href={EXPERIMENT.url} target="_blank" rel="noreferrer">{copy.source}</a> · <a className={LINK} href="https://doi.org/10.1016/0022-2836(84)90472-8" target="_blank" rel="noreferrer">Fermi et al. (1984)</a> · {EXPERIMENT.license}</p>
         </figcaption>
       </figure>
       {extraContent}
     </div>
-    <p className="mt-3 text-xs text-slate-400">Display-only experimental alpha-carbon trace. It omits ligands and side chains and shows no newly predicted structure or structural alignment. The bundled 4HHB view works without WebGL or live provider queries.</p>
+    <p className="mt-3 text-xs text-slate-400">{copy.notice}</p>
   </section>;
 }
 

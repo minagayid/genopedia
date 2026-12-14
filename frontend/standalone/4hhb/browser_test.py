@@ -91,5 +91,58 @@ class StaticHemoglobinBrowser(unittest.TestCase):
             for a, b in zip(actual, alternate, strict=True):
                 self.assertAlmostEqual(a, b, places=10)
 
+    def test_localized_viewer_controls_links_and_state(self):
+        samples = {
+            'en': ('Human hemoglobin 4HHB', 'Yaw', 'Reset rotation', 'RCSB PDB entry'),
+            'ar': ('الهيموغلوبين البشري 4HHB', 'دوران أفقي', 'إعادة ضبط الدوران', 'سجل RCSB PDB'),
+            'fr': ('Hémoglobine humaine 4HHB', 'Rotation horizontale', 'Réinitialiser la rotation', 'Fiche RCSB PDB'),
+            'es': ('Hemoglobina humana 4HHB', 'Giro horizontal', 'Restablecer el giro', 'Ficha de RCSB PDB'),
+            'ru': ('Гемоглобин человека 4HHB', 'Горизонтальный поворот', 'Сбросить поворот', 'Запись RCSB PDB'),
+            'hi': ('मानव हीमोग्लोबिन 4HHB', 'क्षैतिज घुमाव', 'घुमाव रीसेट करें', 'RCSB PDB प्रविष्टि'),
+            'zh-hans': ('人血红蛋白 4HHB', '水平旋转', '重置旋转', 'RCSB PDB 条目'),
+        }
+        for width in [390, 1440]:
+            with self.subTest(width=width), self.browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                page = ctx.new_page()
+                offsite, errors = [], []
+                def enforce_local(route):
+                    if not route.request.url.startswith(self.base + '/'):
+                        offsite.append(route.request.url)
+                        return route.abort()
+                    return route.continue_()
+                page.route('**/*', enforce_local)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(self.base + '/?lang=es')
+                expect(page.get_by_role('heading', name=samples['es'][0])).to_be_visible()
+                page.locator('#subunit').select_option('beta')
+                page.get_by_role('checkbox').check()
+                page.get_by_role('slider', name=samples['es'][1]).focus()
+                page.keyboard.press('End')
+                for key, (title, yaw, reset, source) in samples.items():
+                    with self.subTest(locale=key):
+                        page.locator('#locale').select_option(key)
+                        expect(page.locator('html')).to_have_attribute('lang', key if key != 'zh-hans' else 'zh-Hans')
+                        expect(page.locator('html')).to_have_attribute('dir', 'rtl' if key == 'ar' else 'ltr')
+                        expect(page.get_by_role('heading', name=title)).to_be_visible()
+                        expect(page.get_by_role('slider', name=yaw)).to_have_value('180')
+                        expect(page.get_by_role('button', name=reset)).to_be_visible()
+                        expect(page.get_by_role('checkbox')).to_be_checked()
+                        expect(page.locator('#subunit')).to_have_value('beta')
+                        self.assertGreater(page.get_by_role('img').locator('line').count(), 250)
+                        self.assertLess(page.get_by_role('img').locator('line').count(), 300)
+                        expect(page.get_by_role('link', name=source)).to_have_attribute('href', 'https://www.rcsb.org/structure/4HHB')
+                        expect(page.get_by_role('link', name='Fermi et al. (1984)')).to_have_attribute('href', 'https://doi.org/10.1016/0022-2836(84)90472-8')
+                        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                expect(page.locator('[data-projection-backend]')).to_have_attribute('data-projection-backend', 'wasm')
+                page.get_by_role('button', name=samples['zh-hans'][2]).click()
+                expect(page.get_by_role('slider', name=samples['zh-hans'][1])).to_have_value('26')
+                self.assertEqual(urlsplit(page.url).query, 'lang=zh-hans')
+                page.reload()
+                expect(page.get_by_role('heading', name=samples['zh-hans'][0])).to_be_visible()
+                page.goto(self.base + '/?lang=__proto__')
+                expect(page.get_by_role('heading', name=samples['en'][0])).to_be_visible()
+                self.assertEqual(offsite, [])
+                self.assertEqual(errors, [])
+
 if __name__ == '__main__':
     unittest.main()
