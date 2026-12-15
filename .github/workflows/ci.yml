@@ -1,0 +1,36 @@
+name: ci
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Tests
+        # Scoped to tests/: frontend/standalone/4hhb/browser_test.py needs playwright,
+        # which is not a project dependency.
+        run: python -m pytest tests -q
+      - name: Documented CLI runs
+        run: |
+          python -m genopedia demo --length 120 --output /tmp/report.html --json-output /tmp/report.json
+          python -m genopedia reference validate
+          test -s /tmp/report.html
+          test -s /tmp/report.json
