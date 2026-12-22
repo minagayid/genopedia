@@ -1,5 +1,9 @@
 # Genopedia
 
+Start with the sequence toolkit and inspect the evidence behind each research question.
+
+[Quick start from a fresh download](#quick-start-from-a-fresh-download) · [Working toolkit](#working-toolkit) · [Related research model](https://huggingface.co/minagayid/genopedia-coding-status-cnn) · [Project portfolio](https://minagayid.github.io/projects/)
+
 **Sequence tools today. Comparative regeneration research as the next research layer.**
 
 Genopedia's long-term research question is whether linked protein/RNA representations and context-rich expression evidence can help identify conserved regeneration-associated programs across sea stars, salamanders, and lizards. Kidney/nephron repair, beta-cell restoration, neural repair, and limb regeneration motivate that work, but they are separate, unproven translational goals. This repository does not demonstrate a regeneration therapy or a way to transfer animal traits into human DNA.
