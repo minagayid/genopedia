@@ -73,6 +73,7 @@ export function LandingPage() {
         <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-500">
           <Link to="/quick" className="font-medium text-brand-300 hover:text-brand-200">Open the optional AI API demo →</Link>
           <Link to="/references" className="font-medium text-brand-300 hover:text-brand-200">Explore protein references →</Link>
+          <Link to="/sequence" className="font-medium text-brand-300 hover:text-brand-200">Paste a sequence, get BLAST matches →</Link>
         </p>
       </section>
 

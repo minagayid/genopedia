@@ -12,6 +12,7 @@ import { AiPage } from '../pages/ai/AiPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { QuickAnalysisPage } from '../pages/quick/QuickAnalysisPage';
 import { ProteinReferencesPage } from '../pages/references/ProteinReferencesPage';
+import { SequenceSearchPage } from '../pages/sequence/SequenceSearchPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export function AppRoutes() {
@@ -20,6 +21,7 @@ export function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/quick" element={<QuickAnalysisPage />} />
       <Route path="/references" element={<ProteinReferencesPage />} />
+      <Route path="/sequence" element={<SequenceSearchPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route
