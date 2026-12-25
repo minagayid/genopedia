@@ -44,7 +44,7 @@ export function parseBlastXml(xml) {
       title,
       evalue: Number(tag(hsp, 'Hsp_evalue')),
       bitScore: Math.round((Number(tag(hsp, 'Hsp_bit-score')) || 0) * 10) / 10,
-      identityPercent: alignLen ? Math.round((identity / alignLen) * 1000) / 10 : 0,
+      identityPercent: identity <= 100 ? Math.round(identity * 10) / 10 : (alignLen ? Math.round((identity / alignLen) * 1000) / 10 : 0),
       alignmentLength: alignLen,
       queryCoveragePercent: queryLength
         ? Math.round(((Math.abs(queryTo - queryFrom) + 1) / queryLength) * 1000) / 10
@@ -140,7 +140,7 @@ export function parseEbiJson(data, queryLength = 0) {
       title: hit.hit_desc ?? '',
       evalue: Number(hsp.hsp_expect),
       bitScore: Math.round((Number(hsp.hsp_bit_score) || 0) * 10) / 10,
-      identityPercent: alignLen ? Math.round((identity / alignLen) * 1000) / 10 : 0,
+      identityPercent: identity <= 100 ? Math.round(identity * 10) / 10 : (alignLen ? Math.round((identity / alignLen) * 1000) / 10 : 0),
       alignmentLength: alignLen,
       queryCoveragePercent: queryLength
         ? Math.round(((Math.abs(queryTo - queryFrom) + 1) / queryLength) * 1000) / 10
