@@ -81,7 +81,7 @@ export async function onRequestPost({ request, env }) {
     if (!email) return json({ error: 'Protein BLAST is not configured yet (missing EBI contact).' }, 503);
     const form = new URLSearchParams({
       email, program: 'blastp', database: 'uniprotkb_swissprot', stype: 'protein',
-      sequence, exp: '10', alignments: '25', scores: '25',
+      sequence, exp: '10', alignments: '50', scores: '50',
     });
     let text;
     try {
