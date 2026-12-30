@@ -48,7 +48,7 @@ PCR and sequencing instruments are vendor-specific. Genopedia accepts exported f
 
 ## Quick start from a fresh download
 
-Requirements: Python 3.10 or newer. The core runtime uses only the Python standard library.
+Requirements: Python 3.10 or newer. Run the CLI directly from the repository root to use only the Python standard library. An editable install also installs API dependencies listed in `pyproject.toml`.
 
 ```powershell
 python -m genopedia demo --length 120 --output report.html --json-output report.json
@@ -111,7 +111,7 @@ The public `/quick` page runs a browser-local sequence quality check for raw DNA
 Run the full built-in test suite, including the optional API tests (pytest is not required):
 
 ```powershell
-python -m pip install -e .[api]
+python -m pip install -e ".[api]"
 python -m unittest discover -s tests -v
 ```
 
